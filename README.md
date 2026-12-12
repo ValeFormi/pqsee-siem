@@ -34,7 +34,7 @@ The [Getting Started guide](src/getting-started/README.md) walks you through:
 <details>
 <summary><strong>1. Installing PQSee and the tools it needs</strong></summary>
 
-Start in an empty, writable folder. Run the command for your platform to download the [PQSee 0.2.3 binary](https://github.com/ncsa/pqsee/releases/tag/v0.2.3), verify its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS), and print the version. Use the same folder for the remaining steps. No Rust, Python, or Zeek installation is required.
+Start in an empty folder and run the command for your platform to download the [PQSee 0.2.3 binary](https://github.com/ncsa/pqsee/releases/tag/v0.2.3), verify its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS), and print the version. Use the same folder for the remaining steps. No Rust, Python, or Zeek installation is required.
 
 **Windows CMD or PowerShell (x64)**
 
@@ -113,7 +113,7 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 ### Live capture in one command
 
-To run the live capture example above, run the command below to download verified [PQSee binaries](https://github.com/ncsa/pqsee/releases/download/v0.2.3/SHA256SUMS) built from its [source code](http://localhost/src/getting-started/README.md) on GitHub.
+To run the live capture example above, run the command below to download verified [PQSee binaries](https://github.com/ncsa/pqsee/releases) built from its [source code](https://github.com/ncsa/pqsee/tree/main/src/pqsee-rs#source-layout) on GitHub.
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
 
