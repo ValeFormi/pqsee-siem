@@ -1,11 +1,14 @@
 import base64
+import io
+import check
 import hashlib
 import issue
 from urllib.error import HTTPError
+from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from check import DIRECTORY, HEADER, check_change, validate
+from check import DIRECTORY, DETAIL_HEADER, HEADER, check_change, validate
 
 
 class Reports(unittest.TestCase):
@@ -19,6 +22,27 @@ class Reports(unittest.TestCase):
     def test_accepts_locations_and_missing_data(self):
         self.assertEqual(self.check(self.row)["TLS", "hybrid_key_exchange"], (4, 3, 2))
         self.check(self.row.replace("Montréal,Quebec,CA", ",,").replace("3,2,66.666667", "0,0,"))
+
+    def test_algorithm_types_and_classical_counts(self):
+        def detailed(counts):
+            body = f"```csv\n{DETAIL_HEADER}\n{self.row},{counts}\n```"
+            path, raw = issue.parse(body)
+            return validate(path, raw)["TLS", "hybrid_key_exchange"]
+        self.assertEqual(detailed("1,1,0,0,0,0,0,0,1"), (4, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1))
+        for counts in ("0,2,0,0,0,0,0,2,0", "0,1,0,0,0,0,0,2,0", "0,0,2,0,0,0,0,1,0",
+                       "0,2,0,0,0,0,0,-1,2", "0,2"):
+            with self.subTest(counts=counts), self.assertRaises(ValueError):
+                detailed(counts)
+
+    def test_ratio_excludes_unknown_and_legacy_reports(self):
+        key = ("TLS", "hybrid_key_exchange")
+        records = [{key: (100, 100, 50)}, {key: (6, 6, 4, 0, 4, 0, 0, 0, 0, 0, 1, 1)}]
+        with patch("check.DIRECTORY") as directory, patch("check.validate", side_effect=records), \
+                patch("sys.stdout", new_callable=io.StringIO) as output:
+            directory.glob.return_value = [Path(__file__), Path(__file__)]
+            check.summary()
+        self.assertIn("| 4 | 1 | 1 | 80.00% | 20.00% | 4.00 |", output.getvalue())
+        self.assertIn("| 54 | 106 |", output.getvalue())
 
     def test_rejects_invalid_data(self):
         for row in (self.row + ",extra", self.row + "\n" + self.row,

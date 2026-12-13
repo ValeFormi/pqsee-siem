@@ -53,6 +53,82 @@ impl Location {
     }
 }
 
+// The order is shared with the CSV header and the community validator.
+const KINDS: [&str; 9] = [
+    "kem",
+    "hybrid-kem",
+    "signature",
+    "hybrid-signature",
+    "composite-signature",
+    "stateful-signature",
+    "other-pqc",
+    "classical",
+    "unclassified",
+];
+
+fn kind(field: &str, label: &str) -> &'static str {
+    use crate::identifiers::{Catalog, Protocol::*};
+    let catalog = Catalog::builtin();
+    let entry = match field {
+        "curve" => label
+            .strip_prefix("unknown-")
+            .and_then(|n| n.parse().ok())
+            .and_then(|n| catalog.code(TlsGroup, n))
+            .or_else(|| catalog.name(TlsGroup, label)),
+        "kex_alg" => catalog.name(SshKex, label),
+        "host_key_alg" => catalog.name(SshHostkey, label),
+        "certificate.key_alg" | "certificate.sig_alg" => {
+            catalog.oid(label).or_else(|| catalog.name(X509Oid, label))
+        }
+        _ => None,
+    };
+    if let Some(id) = entry {
+        return id.kind.as_str();
+    }
+    match crate::catalog::CATALOG
+        .field(field)
+        .and_then(|labels| labels.get(label))
+    {
+        Some(true) => "other-pqc",
+        Some(false) => "classical",
+        None => "unclassified",
+    }
+}
+
+fn type_counts(directory: &Path, protocol: &str, measure: &str) -> io::Result<[u64; 9]> {
+    let (file, field, field_col, label_col, count_col) = match (protocol, measure) {
+        ("TLS", "hybrid_key_exchange_established_only") => {
+            ("tls-handshake-outcomes.csv", "curve", 0, 1, 4)
+        }
+        ("TLS", _) => ("algorithm-totals.csv", "curve", 1, 2, 3),
+        ("SSH", "host_key") => ("algorithm-totals.csv", "host_key_alg", 1, 2, 3),
+        ("SSH", _) => ("algorithm-totals.csv", "kex_alg", 1, 2, 3),
+        ("X.509", "certificate_public_key") => {
+            ("algorithm-totals.csv", "certificate.key_alg", 1, 2, 3)
+        }
+        _ => ("algorithm-totals.csv", "certificate.sig_alg", 1, 2, 3),
+    };
+    let mut counts = [0u64; 9];
+    for row in read_csv(&directory.join(file))? {
+        if row.len() <= count_col || row[field_col] != field || super::unavailable(&row[label_col])
+        {
+            continue;
+        }
+        let class = kind(field, &row[label_col]);
+        let index = KINDS
+            .iter()
+            .position(|&k| k == class)
+            .ok_or(io::ErrorKind::InvalidData)?;
+        let n = row[count_col]
+            .parse::<u64>()
+            .map_err(|_| io::ErrorKind::InvalidData)?;
+        counts[index] = counts[index]
+            .checked_add(n)
+            .ok_or(io::ErrorKind::InvalidData)?;
+    }
+    Ok(counts)
+}
+
 pub fn export(directory: &Path, seconds: u64) -> io::Result<Option<(std::path::PathBuf, String)>> {
     write_report(directory, seconds, Location::lookup)
 }
@@ -89,12 +165,22 @@ fn write_report(
         if total == 0 {
             continue;
         }
+        let counts = type_counts(directory, protocol, measure)?;
+        if counts.iter().map(|&n| u128::from(n)).sum::<u128>() != u128::from(known) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        // Numeric group IDs can be recognized by the full identifier catalog
+        // even when the legacy Zeek summary has no corresponding label.
+        let pqc: u64 = counts[..7].iter().sum();
+        let detail = counts.map(|n| n.to_string()).join(",");
         let pct = if known == 0 {
             String::new()
         } else {
             format!("{:.6}", 100.0 * pqc as f64 / known as f64)
         };
-        rows.push(format!("{protocol},{measure},{total},{known},{pqc},{pct}"));
+        rows.push(format!(
+            "{protocol},{measure},{total},{known},{pqc},{pct},{detail}"
+        ));
     }
     if rows.is_empty() {
         return Ok(None);
@@ -105,7 +191,9 @@ fn write_report(
     });
     let mut csv = String::from(concat!(
         "pqsee_version,os,duration_seconds,city,state,country,protocol,measure,",
-        "log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm\n"
+        "log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm,",
+        "kem,hybrid_kem,signature,hybrid_signature,composite_signature,stateful_signature,",
+        "other_pqc,classical,unclassified\n"
     ));
     for row in rows {
         csv.push_str(&format!(
@@ -139,14 +227,18 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
             .is_none()
     );
     std::fs::write(&daily, "header\nTOTAL,1,TLS,hybrid_key_exchange,3,2,1,secret,secret\nTOTAL,1,SSH,host_key,1,0,0,,\n").unwrap();
+    std::fs::write(dir.path().join("algorithm-totals.csv"),
+        "protocol_log,field,value,records\nssl,curve,X25519MLKEM768,1\nssl,curve,x25519,1\nssl,curve,(missing),1\nssh,host_key_alg,(missing),1\n").unwrap();
     let (path, preview) = write_report(dir.path(), 30, || Location::parse(
         r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret"}"#.as_bytes()
     )).unwrap().unwrap();
     let csv = std::fs::read_to_string(path).unwrap();
     assert_eq!(csv, preview);
     assert_eq!(csv.lines().count(), 3);
-    assert!(csv.contains(",30,Montréal,Quebec,CA,TLS,hybrid_key_exchange,3,2,1,50.000000\n"));
-    assert!(csv.ends_with(",30,Montréal,Quebec,CA,SSH,host_key,1,0,0,\n"));
+    assert!(csv.contains(
+        ",30,Montréal,Quebec,CA,TLS,hybrid_key_exchange,3,2,1,50.000000,0,1,0,0,0,0,0,1,0\n"
+    ));
+    assert!(csv.ends_with(",30,Montréal,Quebec,CA,SSH,host_key,1,0,0,,0,0,0,0,0,0,0,0,0\n"));
     assert!(!csv.contains("secret"));
     assert!(!csv.contains("192.0.2.1"));
     std::fs::write(&daily, "header\nTOTAL,1,SSH,host_key,1,0,1,,\n").unwrap();
@@ -160,4 +252,36 @@ fn rejects_untrusted_location_fields() {
     assert!(geo.city.is_empty() && geo.region.is_empty());
     assert!(Location::parse(br#"{"country":"192.0.2.1"}"#).is_none());
     assert!(Location::parse(b"unavailable").is_none());
+}
+
+#[test]
+fn distinguish_classical_unlisted_and_catalog_kinds() {
+    assert_eq!(kind("curve", "unknown-4588"), "hybrid-kem");
+    assert_eq!(kind("curve", "MLKEM768"), "kem");
+    assert_eq!(kind("curve", "unknown-65535"), "unclassified");
+    assert_eq!(kind("curve", "(unlisted)"), "unclassified");
+    assert_eq!(kind("kex_alg", "mlkem768x25519-sha256"), "hybrid-kem");
+    assert_eq!(
+        kind("host_key_alg", "ssh-mldsa44-ed25519"),
+        "composite-signature"
+    );
+    assert_eq!(
+        kind("certificate.key_alg", "2.16.840.1.101.3.4.3.17"),
+        "signature"
+    );
+    assert_eq!(
+        kind("certificate.sig_alg", "sha256WithRSAEncryption"),
+        "classical"
+    );
+}
+
+#[test]
+fn completed_tls_uses_established_counts_only() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("tls-handshake-outcomes.csv"),
+        "dimension,value,records,established_false,established_true\ncurve,X25519MLKEM768,6,2,4\ncurve,x25519,5,2,3\ncurve,(unlisted),3,2,1\n").unwrap();
+    assert_eq!(
+        type_counts(dir.path(), "TLS", "hybrid_key_exchange_established_only").unwrap(),
+        [0, 4, 0, 0, 0, 0, 0, 3, 1]
+    );
 }

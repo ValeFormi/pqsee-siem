@@ -39,4 +39,43 @@ If the terminal is noninteractive or the link is too long, [open a report issue]
 
 The summary pools counts separately for each measure. A single connection can contribute to several measures. Larger captures carry more weight. These voluntary observations cannot establish global adoption rates.
 
+## Compare PQC and classical use
+
+The development build adds nine aggregate counters to each protocol and measure. PQSee 0.2.5 submissions still contribute to the original adoption summary. They lack the detail needed for the new comparison, so the workflow leaves them out of this table.
+
+### Example of a 30-second report
+
+These illustrative counts show the shape of the data. Traffic volume and protocol mix vary. Each row counts a single field on a connection, session or certificate. The completed TLS row is a subset of the first row. Never add these rows to estimate unique connections.
+
+| Protocol and measure | Example PQC type | PQC | Classical | Unclassified | PQC share | Classical share | PQC / classical |
+|---|---|---:|---:|---:|---:|---:|---:|
+| TLS key exchange | Hybrid ML-KEM | 160 | 40 | 2 | 80% | 20% | 4.00 |
+| TLS key exchange, completed only | Hybrid ML-KEM | 144 | 36 | 1 | 80% | 20% | 4.00 |
+| SSH key exchange | Hybrid ML-KEM or NTRU Prime | 6 | 4 | 0 | 60% | 40% | 1.50 |
+| SSH host key | ML-DSA signature | 1 | 9 | 0 | 10% | 90% | 0.11 |
+| X.509 certificate public key | ML-DSA key | 2 | 18 | 0 | 10% | 90% | 0.11 |
+| X.509 certificate signature | ML-DSA signature | 0 | 20 | 0 | 0% | 100% | 0.00 |
+
+**PQC share** divides PQC by PQC plus classical. **Classical share** uses the same denominator. **PQC / classical** gives the number of PQC observations per classical observation. A dash means the denominator is zero. The first row has four PQC exchanges per classical exchange. The original CSV percentage includes the two unclassified values and gives 160 / 202, or 79.21%.
+
+Each hybrid or composite counts once on the PQC side. Unclassified values stay separate. Missing values and failed negotiations are outside both shares. Client offers do not count as negotiated algorithms. A hybrid key exchange can coexist with a classical certificate. The summary pools counts within each measure before calculating shares.
+
+### Catalog types and report columns
+
+The [identifier catalog](../CATALOG.md) contains 336 entries. These are definitions, not traffic volumes. The CSV carries counts by type, without individual algorithm names. Examples below illustrate how a recognized label maps to a type.
+
+| New counter | Catalog entries | Example |
+|---|---:|---|
+| `kem` | 44 | MLKEM768 |
+| `hybrid_kem` | 67 | X25519MLKEM768, mlkem768x25519-sha256 |
+| `signature` | 132 | ML-DSA-44, SLH-DSA |
+| `hybrid_signature` | 21 | OQS hybrid signatures |
+| `composite_signature` | 37 | ssh-mldsa44-ed25519 |
+| `stateful_signature` | 6 | XMSS, LMS |
+| `other_pqc` | — | Recognized PQC label without a matching catalog type |
+| `classical` | 29 | Catalog entries such as SM2, plus standard classical labels such as X25519, RSA and ECDSA |
+| `unclassified` | — | Observed value without a recognized classification |
+
+The first seven counters sum to `pqc_records`. All nine sum to `records_with_algorithm`. The 307 PQC entries span the full catalog, including identifiers outside these six measures. The community CSV currently has no separate QUIC or DNSSEC rows. Capture details discarded by the standard log analysis cannot be recovered from these totals.
+
 Run `python3 community-pqc-adoption/check.py` at the repository root to reproduce the summary locally.

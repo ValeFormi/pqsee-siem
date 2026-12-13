@@ -11,6 +11,9 @@ from pathlib import Path
 DIRECTORY = Path("community-pqc-adoption/submissions")
 HEADER = ("pqsee_version,os,duration_seconds,city,state,country,protocol,measure,log_records_in_scope,"
           "records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm")
+KINDS = ("kem", "hybrid_kem", "signature", "hybrid_signature", "composite_signature",
+         "stateful_signature", "other_pqc", "classical", "unclassified")
+DETAIL_HEADER = HEADER + "," + ",".join(KINDS)
 MEASURES = {
     "TLS": {"hybrid_key_exchange", "hybrid_key_exchange_established_only"},
     "SSH": {"hybrid_key_exchange", "host_key"},
@@ -30,14 +33,15 @@ def validate(path, raw):
     require(path == DIRECTORY / f"community-pqc-adoption-{digest}.csv",
             "Use the original generated filename and contents")
     lines = text.removesuffix("\n").split("\n")
-    require(text.endswith("\n") and lines[0] == HEADER and 2 <= len(lines) <= 7,
+    require(text.endswith("\n") and lines[0] in (HEADER, DETAIL_HEADER) and 2 <= len(lines) <= 7,
             "Expected a header and one to six rows")
+    detailed = lines[0] == DETAIL_HEADER
     rows = {}
     metadata = None
     for line in lines[1:]:
         fields = line.split(",")
-        require(len(fields) == 12, "Unexpected column count")
-        version, os, seconds, city, state, country, protocol, measure, total, known, pqc, pct = fields
+        require(len(fields) == (12 + len(KINDS) if detailed else 12), "Unexpected column count")
+        version, os, seconds, city, state, country, protocol, measure, total, known, pqc, pct, *counts = fields
         require(re.fullmatch(r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}", version), "Invalid version")
         require(os in ("windows", "linux", "macos"), "Invalid OS family")
         require(metadata is None or metadata == fields[:6], "Inconsistent capture metadata")
@@ -50,12 +54,19 @@ def validate(path, raw):
                 ), "Invalid city or region")
         key = protocol, measure
         require(measure in MEASURES.get(protocol, ()) and key not in rows, "Invalid or repeated measure")
-        for field in (seconds, total, known, pqc):
+        for field in (seconds, total, known, pqc, *counts):
             require(re.fullmatch(r"0|[1-9][0-9]{0,19}", field) and int(field) < 2**64, "Invalid count")
         n, k, p = map(int, (total, known, pqc))
         require(n > 0 and p <= k <= n, "Inconsistent counts")
         require(pct == (f"{100.0 * p / k:.6f}" if k else ""), "Inconsistent percentage")
-        rows[key] = (n, k, p)
+        kinds = tuple(map(int, counts))
+        if detailed:
+            require(sum(kinds[:-2]) == p and sum(kinds) == k, "Inconsistent algorithm type counts")
+            if measure.startswith("hybrid_key_exchange"):
+                require(not any(kinds[2:6]), "Signature in key exchange")
+            if measure in ("host_key", "certificate_signature"):
+                require(not any(kinds[:2]), "KEM in signature measure")
+        rows[key] = (n, k, p, *kinds)
     return rows
 
 
@@ -81,19 +92,42 @@ def check_change(base, merge, expected_head):
 
 def summary():
     totals = defaultdict(lambda: [0, 0])
+    breakdown = defaultdict(lambda: [0] * len(KINDS))
     files = sorted(DIRECTORY.glob("*.csv"))
     for path in files:
-        for key, (_, known, pqc) in validate(path, path.read_bytes()).items():
+        for key, (_, known, pqc, *counts) in validate(path, path.read_bytes()).items():
             totals[key][0] += known
             totals[key][1] += pqc
+            for index, count in enumerate(counts):
+                breakdown[key][index] += count
     print("# Community PQC adoption\n")
-    print(f"{len(files)} voluntary reports. These observations do not estimate global adoption.\n")
+    print(f"{len(files)} voluntary report{'s' if len(files) != 1 else ''}. These observations do not estimate global adoption.\n")
     if totals:
         print("| Protocol | Measure | PQC records | Records with an algorithm | PQC share |")
         print("|---|---|---:|---:|---:|")
         for (protocol, measure), (known, pqc) in sorted(totals.items()):
             share = f"{100 * pqc / known:.2f}%" if known else "—"
             print(f"| {protocol} | {measure} | {pqc} | {known} | {share} |")
+
+    if breakdown:
+        print("\n## PQC and classical by protocol\n")
+        print("Only reports with type counts contribute here. Shares exclude unclassified values.\n")
+        print("| Protocol | Measure | PQC | Classical | Unclassified | PQC share | Classical share | PQC / classical |")
+        print("|---|---|" + "---:|" * 6)
+        for (protocol, measure), counts in sorted(breakdown.items()):
+            pqc = sum(counts[:-2])
+            classical, unknown = counts[-2:]
+            classified = pqc + classical
+            shares = [f"{100 * n / classified:.2f}%" if classified else "—" for n in (pqc, classical)]
+            ratio = f"{pqc / classical:.2f}" if classical else "—"
+            cells = [protocol, measure, pqc, classical, unknown, *shares, ratio]
+            print("| " + " | ".join(map(str, cells)) + " |")
+
+        print("\n### PQC types by protocol\n")
+        print("| Protocol | Measure | KEM | Hybrid KEM | Signature | Hybrid signature | Composite | Stateful | Other PQC |")
+        print("|---|---|" + "---:|" * 7)
+        for (protocol, measure), counts in sorted(breakdown.items()):
+            print("| " + " | ".join(map(str, [protocol, measure, *counts[:-2]])) + " |")
 
 
 if __name__ == "__main__":
