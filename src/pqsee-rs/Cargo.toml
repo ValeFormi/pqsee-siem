@@ -49,3 +49,6 @@ windows-sys = { version = "0.61.2", features = [
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)'] }

@@ -173,8 +173,7 @@ impl CryptoSink {
             data = rest;
         }
         if self.length == 0 {
-            let h = &self.header;
-            self.length = (u64::from(h[1]) << 16 | u64::from(h[2]) << 8 | u64::from(h[3])) + 4;
+            self.length = super::handshake::declared_size(&self.header).ok_or(())? as u64;
             if self.length > MAX_CRYPTO_DATA_SIZE {
                 return Err(());
             }

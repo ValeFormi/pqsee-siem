@@ -904,16 +904,11 @@ impl Tls {
         let mut at = 0;
         loop {
             let buffer = &self.handshake[side][at..];
-            if buffer.len() < 4 {
+            let Some((msg_type, end)) = super::handshake::first_message(buffer) else {
                 break;
-            }
-            let length = u32::from_be_bytes([0, buffer[1], buffer[2], buffer[3]]) as usize;
-            if buffer.len() < 4 + length {
-                break;
-            }
-            let msg_type = buffer[0];
-            let body = buffer[4..4 + length].to_vec();
-            at += 4 + length;
+            };
+            let body = buffer[4..end].to_vec();
+            at += end;
             match self.handshake_message(ctx, is_orig, msg_type, &body) {
                 Ok(()) => {}
                 Err(HandshakeError::Io(e)) => return Err(e),
