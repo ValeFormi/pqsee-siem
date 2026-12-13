@@ -33,6 +33,28 @@ Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a termi
 
 To try the sample without capture privileges, extract the sample ZIP and run `.\pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
 
+<!-- checksums:start -->
+## SHA-256 checksums
+
+Built by [GitHub Actions run 49078490073](https://github.com/ncsa/pqsee/actions/runs/49078490073) at commit 2911b727bcafc7105325d9f4a39c1a4ba7f07220.
+
+```text
+3d2a4c7b03d3902a096b6e52b79566449737419bc1a8bfe7757174b5b58ff69f  pqsee-0.2.5-Darwin-arm64
+beaa3196bc696e789a3896b0fe18682340c71a9ca941fef4a2b2cc5781203815  pqsee-0.2.5-Darwin-x86_64
+e5d576261d9b448872df6d0ae197c90dd081baaff4a268d9448b6ee5dcae5fbc  pqsee-0.2.5-Linux-aarch64
+b42dd75c3700244e9ba3952d870c1b65bc02b7cd506a5cd5556e05dc96d65c68  pqsee-0.2.5-Linux-x86_64
+2aa7e30e8538bc6fe55916c4180517337d3d01931c8e1f8b64dab433a1910cc9  pqsee-0.2.5-Windows-x86_64.exe
+94214f7331db1aa0a56c5944c10db0fece9bac8cbfefa79e17406381eb8a83b8  pqsee-0.2.5-sample.zip
+3d2a4c7b03d3902a096b6e52b79566449737419bc1a8bfe7757174b5b58ff69f  pqsee-Darwin-arm64
+beaa3196bc696e789a3896b0fe18682340c71a9ca941fef4a2b2cc5781203815  pqsee-Darwin-x86_64
+e5d576261d9b448872df6d0ae197c90dd081baaff4a268d9448b6ee5dcae5fbc  pqsee-Linux-aarch64
+b42dd75c3700244e9ba3952d870c1b65bc02b7cd506a5cd5556e05dc96d65c68  pqsee-Linux-x86_64
+2aa7e30e8538bc6fe55916c4180517337d3d01931c8e1f8b64dab433a1910cc9  pqsee-Windows-x86_64.exe
+94214f7331db1aa0a56c5944c10db0fece9bac8cbfefa79e17406381eb8a83b8  pqsee-sample.zip
+4761ce590f76b2463cd1fc660268fb360b02903e09378ee425a7b56eceee82e5  pqsee-source.zip
+```
+<!-- checksums:end -->
+
 # PQSee 0.2.4
 
 The live header counts distinct PQC identifiers as soon as a TLS or QUIC server sends a key share. Repeated observations of the same identifier across transports count once. The PQC record count still advances when a log record is written.
