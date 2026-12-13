@@ -17,8 +17,8 @@ only this test checks against the reference implementation.
 
 Status: implemented as `run.sh` + `compare.py` + `known-differences.json`
 in this directory. As of 2026-12-13, against Zeek 9.0.2 (OpenSSL 4.1.1):
-smoke tier 12/12 in both profiles, full tier 391/391 in the default
-profile, and the custom tier over the TLS/SSH/QUIC subset of the Zeek 9
+smoke tier 12/12 in both profiles, full tier 391/391 in both profiles,
+and the custom tier over the TLS/SSH/QUIC subset of the Zeek 9
 repo's own test traces (`testing/btest/traces`, 130 captures) 130/130 —
 each with zero unregistered diffs and zero stale entries. The custom
 tier is where DTLS, SOCKS-tunnelled TLS and nonstandard-port STARTTLS

@@ -415,7 +415,7 @@ The `Unlisted identifiers` lines report both Falcon-512 zones. A key of 897 byte
 
 ```console
 $ pqsee capture --extended data/pqc-pcaps/profiles/02-tls-sovereign.pcap --output capture-logs
-Zeek 9 logs: 395 packets (395 TCP, 0 tunneled, 0 other), 10 connections; wrote 10 ssl, 0 ssh and 10 x509 records to 2 hourly files
+PQSee native logs: 395 packets (395 TCP, 0 tunneled, 0 other), 10 connections; wrote 10 ssl, 0 ssh and 10 x509 records to 2 hourly files
 $ ls capture-logs/2025-12-11
 ssl.23:00:00-00:00:00.log.gz
 x509.23:00:00-00:00:00.log.gz

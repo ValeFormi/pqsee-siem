@@ -1,3 +1,27 @@
+# PQSee 0.3.0
+
+## A formally verified parser, native by default
+
+PQSee 0.3.0 puts the Verus-verified capture parser on `main`. Forty-five functions across twelve modules are proved against the public protocol specifications: TLS handshake and record framing, ClientHello and ServerHello body layout, QUIC packet-number protection and salt derivation, HKDF label expansion, SSH packet framing and KEXINIT parsing, DNS header and name parsing, and the DER element walk behind X.509 reading. The cryptographic primitives themselves — HKDF, AES-GCM, SHA-256 — stay inside their crates; what Verus proves is the framing, buffering, and glue around them. See [VERUS.md](https://github.com/ncsa/pqsee/blob/v0.3.0/src/pqsee-rs/VERUS.md) for the verified scope, the remaining unverified boundaries, and the proof-extension roadmap.
+
+Capture output is now PQSee's own by default. Native mode reads the wire as completely as the parser can: it names ML-KEM certificate keys, accepts certificates that OpenSSL rejects for non-minimal DER encodings, and infers SSH authentication outcomes for key exchanges Zeek's analyzer does not know, such as FrodoKEM. Use `--zeek 9` when a downstream tool needs Zeek 9.0.x logs exactly; compatibility mode reproduces Zeek's blind spots as well as its fields, and `--zeek 8` keeps the Zeek 8 personality.
+
+The 1:1 matching harness against Zeek 9.0.2 passes the full local corpus (391 of 391 captures) and the TLS, SSH and QUIC subset of Zeek 9's own test traces (130 of 130) with zero unregistered differences. DTLS over UDP, TLS inside SOCKS tunnels, and STARTTLS on nonstandard ports are the registered divergences; DTLS parsing is future work. The corpus catalog check finds all 1704 planted measures.
+
+## Download PQSee 0.3.0
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-0.3.0-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-0.3.0-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-0.3.0-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-0.3.0-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-0.3.0-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.0/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-0.3.0-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.0/pqsee-source.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.2.6
 
 ## Compare PQC and classical algorithms

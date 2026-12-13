@@ -95,6 +95,8 @@ sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 
 PQSee 0.2.6 adds [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details) to [optional community reports](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
 
+PQSee 0.3.0 makes the capture parser itself formally verified with Verus and native by default: it names ML-KEM certificate keys and reads key exchanges Zeek does not know. Pass `--zeek 9` to `pqsee capture` or `analyze` when you need Zeek 9 logs exactly; `--zeek 9` matches Zeek 9.0.2 field for field on the test corpus and on Zeek's own test traces.
+
 Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9-published-baselines-for-comparison) using the same protocol, time period, and denominator. For the NCSA OpenSSH comparison, use the SSH `hybrid_key_exchange` row in [daily-adoption.csv](src/getting-started/DETAILS.md#daily-adoptioncsv) and calculate `100 × pqc_records / log_records_in_scope`. The sample gives 50% (2 of 4). Use your own traffic to measure adoption at your site.
 
 </details>
