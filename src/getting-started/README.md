@@ -106,7 +106,9 @@ Open a new HTTPS site during the capture. PQSee selects the default network inte
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
-The header counts each accumulated PQC record once, even if several fields match. **PQC unique records seen** counts distinct catalog identifiers in use and shows the total catalog size after the slash. Client offers alone do not count.
+In 0.2.4, **PQC records** counts each log record that uses PQC once, even if several fields match. **Unique PQC identifiers used** counts distinct post-quantum and hybrid catalog entries. TLS and QUIC server key shares appear immediately, so an identifier can appear before the connection produces a log record. Client offers alone do not count.
+
+The 0.2.3 demo above uses the full catalog size of 336. Version 0.2.4 uses 307 because it excludes 29 classical identifiers. A hundred connections using the same `X25519MLKEM768` group contribute just one unique identifier.
 
 The start time uses local time with a seasonal zone abbreviation such as CST or CDT. With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
 

@@ -800,6 +800,7 @@ pub struct LiveTally {
     tally: Tally<'static>,
     resolve: Resolver<'static>,
     ids: Vec<usize>,
+    pqc_catalog_size: usize,
     pqc_ids: HashSet<usize>,
     pqc_records: u64,
 }
@@ -812,6 +813,7 @@ impl Default for LiveTally {
             tally: Tally { track: true, ..Tally::default() },
             resolve: Resolver::new(catalog),
             ids: Vec::new(),
+            pqc_catalog_size: catalog.entries().filter(|entry| entry.is_post_quantum()).count(),
             pqc_ids: HashSet::new(),
             pqc_records: 0,
         }
@@ -838,14 +840,26 @@ impl LiveTally {
 
     /// The catalog's name for the algorithm when it is post-quantum or hybrid.
     pub fn post_quantum(&mut self, named: &Named) -> Option<&'static str> {
+        let id = self.pqc_id(named)?;
+        Some(self.catalog.get(id).name.as_str())
+    }
+
+    /// TLS and QUIC server shares can precede their log records. Only record()
+    /// increments the record count, using the same set of catalog IDs.
+    pub(crate) fn observe_server_group(&mut self, code: u32) -> Option<&'static str> {
+        let id = self.pqc_id(&Named::TlsGroup(code))?;
+        self.pqc_ids.insert(id);
+        Some(self.catalog.get(id).name.as_str())
+    }
+
+    fn pqc_id(&mut self, named: &Named) -> Option<usize> {
         let id = match named {
             Named::TlsGroup(code) => self.resolve.code(Protocol::TlsGroup, *code),
             Named::SshKex(name) => self.resolve.name(Protocol::SshKex, name),
             Named::Oid(oid) => self.resolve.oid(oid),
             Named::Dnssec(number) => self.resolve.code(Protocol::DnssecAlg, *number),
         }?;
-        let entry = self.catalog.get(id);
-        entry.is_post_quantum().then_some(entry.name.as_str())
+        self.catalog.get(id).is_post_quantum().then_some(id)
     }
 
     /// The post-quantum algorithms of a measure with their records, most frequent first.
@@ -869,6 +883,10 @@ impl LiveTally {
     /// Distinct catalog entries in use and records using at least one of them.
     pub(crate) fn pqc_totals(&self) -> (usize, u64) {
         (self.pqc_ids.len(), self.pqc_records)
+    }
+
+    pub(crate) fn pqc_catalog_entries(&self) -> usize {
+        self.pqc_catalog_size
     }
 
     pub fn catalog_entries(&self) -> usize {

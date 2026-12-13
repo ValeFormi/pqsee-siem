@@ -36,7 +36,7 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.3`.
+The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.4`.
 
 ```sh
 curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
@@ -160,8 +160,8 @@ During the capture, the second terminal shows the live view. After ten seconds, 
 ```text
 $ pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
-PQSee 0.2.3 live · post-quantum cryptography on lo0 · 231 packets · 3 records                00:00:10 elapsed
-Started 2026-12-12 10:00:00 CST · 1 accumulated PQC record · 1/336 PQC unique record seen
+PQSee 0.2.4 live · post-quantum cryptography on lo0 · 231 packets · 3 records                00:00:10 elapsed
+Started 2026-12-12 10:00:00 CST · 1 PQC record · 1/307 unique PQC identifier used
 Client offers            layer and measure  share   part/all     Server Accepted Algo
                        ┏━ 7 APPLICATION ━━ kex ░░░░░░   0.0% ┓
                        ┃ SSH key exchange    0.0%        0/1 ┃   [classical] curve25519-sha256 1
@@ -193,7 +193,7 @@ WIRE      latest fields┗━━━━━━━━━━━━━━━━━━
 
 
 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-Settings  PQC catalog 336 identifiers · stop after 10 s · refresh 1 s · output live-results
+Settings  PQC catalog 307 identifiers · stop after 10 s · refresh 1 s · output live-results
           unlisted identifiers that may be PQC 0
 Captured 231 packets on lo0.
 Parsed the live capture: 231 packets (228 TCP, 3 UDP, 0 tunneled, 0 other), 7 connections; wrote 2 ssl, 1 ssh and 0 x509 records to 2 hourly files
@@ -273,9 +273,9 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap --live --extended --speed
 The view of a replay differs from the view of an interface in three places. The lines below are from the command above.
 
 ```text
-PQSee 0.2.3 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
+PQSee 0.2.4 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
                        ┃ capture file                    3/s ┃   4.8 kbit/s · replay at 4x
-Settings  PQC catalog 336 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
+Settings  PQC catalog 307 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 
 The title line gives the file name, and its clock shows the time in the capture: 4 minutes and 25 seconds for this file. The line of layer 1 reads `capture file`, and `pqsee` calculates its two rates over the capture time. `Settings` gives the pace in place of the stop condition. The report and the CSV tables are the same with and without `--live`.

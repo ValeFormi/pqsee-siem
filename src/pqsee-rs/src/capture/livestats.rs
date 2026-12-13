@@ -773,7 +773,11 @@ impl LiveStats {
     pub(crate) fn wire(&self, wire: Wire) {
         let seconds = self.seconds() as u64;
         let mut counts = lock(&self.counts);
-        let (tag, name) = match (counts.tally.post_quantum(&wire.algorithm), &wire.algorithm) {
+        let pqc = match (wire.source, wire.client, &wire.algorithm) {
+            (Source::TlsKeyShare { .. }, false, Named::TlsGroup(code)) => counts.tally.observe_server_group(*code),
+            _ => counts.tally.post_quantum(&wire.algorithm),
+        };
+        let (tag, name) = match (pqc, &wire.algorithm) {
             (Some(name), _) => (Tag::Pqc, name.to_string()),
             (None, Named::Dnssec(number)) => {
                 let name = dnssec_name(*number);
@@ -942,10 +946,10 @@ impl LiveStats {
         lines.push(
             Line::of(Style::Dim, format!("Started {}{}", self.local_start, glyphs.dot))
                 .add(Style::Bold, grouped(accumulated))
-                .add(Style::Plain, if accumulated == 1 { " accumulated PQC record" } else { " accumulated PQC records" })
+                .add(Style::Plain, if accumulated == 1 { " PQC record" } else { " PQC records" })
                 .add(Style::Dim, glyphs.dot)
-                .add(Style::Bold, format!("{unique}/{}", counts.tally.catalog_entries()))
-                .add(Style::Plain, if unique == 1 { " PQC unique record seen" } else { " PQC unique records seen" }),
+                .add(Style::Bold, format!("{unique}/{}", counts.tally.pqc_catalog_entries()))
+                .add(Style::Plain, if unique == 1 { " unique PQC identifier used" } else { " unique PQC identifiers used" }),
         );
         lines.push(
             Line::of(Style::Bold, fit("Client offers", LEFT))
@@ -1029,7 +1033,7 @@ impl LiveStats {
         };
         let dim = |value| vec![(Style::Dim, value)];
         let mut settings = vec![
-            vec![(Style::Dim, "PQC catalog ".into()), (Style::Bold, counts.tally.catalog_entries().to_string()), (Style::Dim, " identifiers".into())],
+            vec![(Style::Dim, "PQC catalog ".into()), (Style::Bold, counts.tally.pqc_catalog_entries().to_string()), (Style::Dim, " identifiers".into())],
             dim(match self.setup.replay {
                 Some(speed) => Self::replay_text(speed),
                 None => format!("stop after {stop}"),
@@ -1233,7 +1237,7 @@ mod tests {
         assert!(find("Ethernet frames").ends_with("4.2k/4.2k ┃   4,200 frames · 4.2 MB · 20 without IP"));
         assert!(find("┃ test0 ").ends_with("0/s ┃   0.0 kbit/s · promiscuous on"));
         let settings = text[text.iter().position(|line| line.starts_with("Settings")).unwrap()..].join(" ");
-        assert!(settings.starts_with("Settings  PQC catalog 336 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
+        assert!(settings.starts_with("Settings  PQC catalog 307 identifiers · stop after 20 s · refresh 1 s · extended fields") && !settings.contains("Zeek"), "{settings}");
         assert!(text.iter().all(|line| line.chars().count() <= 110));
         let line = stats.line();
         assert!(line.contains("4200 packets; TLS key exchange 1 of 2; SSH key exchange 1 of 1"), "{line}");
@@ -1243,13 +1247,41 @@ mod tests {
     fn header_counts_catalog_ids_and_records_independently() {
         let view = stats(true);
         view.record(Kind::Ssl, r#"{"curve":"x25519","client_curves":[4588,29]}"#);
-        assert!(view.text(110)[1].ends_with("0 accumulated PQC records · 0/336 PQC unique records seen"));
+        assert!(view.text(110)[1].ends_with("0 PQC records · 0/307 unique PQC identifiers used"));
         let cert = r#"{"certificate.key_alg":"ML-DSA-65","certificate.sig_alg":"ML-DSA-65"}"#;
         view.record(Kind::X509, cert);
-        assert!(view.text(110)[1].ends_with("1 accumulated PQC record · 1/336 PQC unique record seen"));
+        assert!(view.text(110)[1].ends_with("1 PQC record · 1/307 unique PQC identifier used"));
         view.record(Kind::X509, cert);
         view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
-        assert!(view.text(110)[1].ends_with("3 accumulated PQC records · 2/336 PQC unique records seen"));
+        assert!(view.text(110)[1].ends_with("3 PQC records · 2/307 unique PQC identifiers used"));
+    }
+
+    #[test]
+    fn server_shares_count_immediately_and_deduplicate_across_transports_and_records() {
+        let view = stats(true);
+        let share = |quic, client, code| {
+            view.wire(Wire { source: Source::TlsKeyShare { quic }, client, algorithm: Named::TlsGroup(code), name: "test", bytes: &[] });
+        };
+        let totals = || lock(&view.counts).tally.pqc_totals();
+        share(true, true, 0x11ec);
+        share(false, true, 0x11eb);
+        share(true, false, 29);
+        share(true, false, 0xffff);
+        assert_eq!(totals(), (0, 0));
+
+        share(true, false, 0x11ec);
+        assert_eq!(totals(), (1, 0));
+        share(true, false, 0x11ec);
+        share(false, false, 0x11ec);
+        view.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768"}"#);
+        assert_eq!(totals(), (1, 1));
+
+        share(true, false, 0x11eb);
+        assert_eq!(totals(), (2, 1));
+        view.record(Kind::Ssl, r#"{"curve":"SecP256r1MLKEM768","pqsee.transport":"quic"}"#);
+        assert_eq!(totals(), (2, 2));
+        share(false, false, 0x11ed);
+        assert_eq!(totals(), (3, 2));
     }
 
     #[test]
@@ -1354,7 +1386,7 @@ mod tests {
         let text = replay.text(110);
         assert!(text[0].contains("live · replay of handshakes.pcap · 4,200 packets") && text[0].ends_with("00:01:15 capture time"), "{}", text[0]);
         assert!(text.iter().any(|line| line.contains("┃ capture file") && line.ends_with("replay at 4x")), "{text:#?}");
-        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 336 identifiers · replay at 4x")), "{text:#?}");
+        assert!(text.iter().any(|line| line.starts_with("Settings  PQC catalog 307 identifiers · replay at 4x")), "{text:#?}");
         assert_eq!(LiveStats::replay_text(0.0), "replay without pauses");
         // Counts of any size keep their columns.
         assert_eq!([compact(999), compact(11_247), compact(123_456), compact(1_234_567), compact(123_456_789)], ["999", "11k", "123k", "1.2M", "123M"]);
