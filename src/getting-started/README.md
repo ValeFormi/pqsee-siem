@@ -110,9 +110,9 @@ Open a new HTTPS site during the capture. PQSee selects the default network inte
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
-In 0.2.4, **PQC records** counts each log record that uses PQC once, even if several fields match. **Unique PQC identifiers used** counts distinct post-quantum and hybrid catalog entries. TLS and QUIC server key shares appear immediately, so an identifier can appear before the connection produces a log record. Client offers alone do not count.
+The **PQC records** counter counts each log record that uses PQC once, even if several fields match. **Unique PQC identifiers used** counts distinct post-quantum and hybrid catalog entries. TLS and QUIC server key shares appear immediately, so an identifier can appear before the connection produces a log record. Client offers alone do not count.
 
-The 0.2.3 demo above uses the full catalog size of 336. Version 0.2.4 uses 307 because it excludes 29 classical identifiers. A hundred connections using the same `X25519MLKEM768` group contribute just one unique identifier.
+The 0.2.3 demo above uses the full catalog size of 336. Since 0.2.4, PQSee uses 307 because it excludes 29 classical identifiers. A hundred connections using the same `X25519MLKEM768` group contribute just one unique identifier.
 
 The start time uses local time with a seasonal zone abbreviation such as CST or CDT. With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
 
@@ -126,7 +126,7 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 ### Share a community PQC adoption report (optional)
 
-**Available with the next binary release.** The 0.2.4 binary does not support `--community-pqc-adoption`.
+[PQSee 0.2.5](https://github.com/ncsa/pqsee/releases/tag/v0.2.5) introduced `--community-pqc-adoption`. You can share a report with a GitHub account. No fork or Git installation is required.
 
 Start in an empty, writable folder. Each command downloads uv and the [latest PQSee binary](https://github.com/ncsa/pqsee/releases/latest), verifies the binary’s SHA-256 checksum and captures 30 seconds on the default interface. No Rust or Cargo installation is required.
 

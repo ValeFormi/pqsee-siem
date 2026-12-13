@@ -1,7 +1,7 @@
 # PQSee Overview: Find out how much of your network traffic uses post-quantum cryptography (PQC)
 
-[![Latest GitHub release](https://img.shields.io/github/v/release/ncsa/pqsee?label=release)](https://github.com/ncsa/pqsee/releases/latest)
-[![PQSee version on crates.io](https://img.shields.io/crates/v/pqsee.svg?logo=rust&logoColor=white&label=crates.io)](https://crates.io/crates/pqsee)
+[![Latest GitHub release](https://img.shields.io/github/v/release/ncsa/pqsee?label=release&logo=github)](https://github.com/ncsa/pqsee/releases/latest)
+[![PQSee version on crates.io](https://img.shields.io/crates/v/pqsee.svg?logo=rust&logoColor=white&label=crates.io&color=orange)](https://crates.io/crates/pqsee)
 [![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
 
 PQSee measures the amount of post-quantum cryptography (PQC) in TLS and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often. Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana Champaign, and on the FABRIC testbed.
@@ -132,6 +132,8 @@ curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -
 ```
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
+
+Starting with PQSee 0.2.5, you can [share a community PQC adoption report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
 
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.

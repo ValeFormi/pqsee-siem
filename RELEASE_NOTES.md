@@ -1,3 +1,38 @@
+# PQSee 0.2.5
+
+## Optional community PQC adoption reports
+
+Add `--community-pqc-adoption` to live analysis to save a local CSV with the PQSee version, OS family, capture duration, approximate location and aggregate TLS, SSH and X.509 counts. Only this flag requests a location from IPinfo using system curl. IPinfo sees your public IP. The CSV excludes IP addresses and raw packets.
+
+Review the CSV in your terminal. Press Enter to keep it local, type `p` to print a link, or type `y` to open a prefilled GitHub issue. The URL contains the CSV. Creating the issue makes the report public. GitHub Actions validates the report, skips identical files and closes accepted or duplicate submissions.
+
+For contributors who prefer a fork, `pqsee community-pr OWNER:BRANCH` opens a prefilled pull request for an already committed CSV.
+
+[Community reporting guide](https://github.com/ncsa/pqsee/blob/v0.2.5/src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) · [PQSee 0.2.5 on crates.io](https://crates.io/crates/pqsee/0.2.5)
+
+## Download PQSee 0.2.5
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-0.2.5-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-0.2.5-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-0.2.5-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-0.2.5-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-0.2.5-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.2.5/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-0.2.5-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.2.5/pqsee-source.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
+Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a terminal in the download folder. For a 30-second live view, run the command for your system.
+
+| Terminal | Command |
+|---|---|
+| Windows CMD or PowerShell as Administrator | `.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30` |
+| macOS, Linux, WSL 2 | `chmod +x ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30` |
+
+To try the sample without capture privileges, extract the sample ZIP and run `.\pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
+
 # PQSee 0.2.4
 
 The live header counts distinct PQC identifiers as soon as a TLS or QUIC server sends a key share. Repeated observations of the same identifier across transports count once. The PQC record count still advances when a log record is written.

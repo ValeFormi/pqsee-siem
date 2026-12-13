@@ -64,6 +64,10 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then exe="$exe.exe"; fi
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
           test "$("$exe" --version)" = "pqsee $version"
+          "$exe" analyze --help > analyze-help.txt
+          grep -Fq -- '--community-pqc-adoption' analyze-help.txt
+          "$exe" community-pr octocat:report --print-only > pr-link.txt
+          grep -Fq 'template=community-pqc-adoption.md' pr-link.txt
           "$exe" analyze ../../data/sample --summary > report.txt
           grep -Eq 'TLS key exchange +2 of 3' report.txt
           grep -Eq 'SSH key exchange +2 of 4' report.txt

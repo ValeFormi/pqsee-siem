@@ -14,6 +14,12 @@ pqsee --help
 
 To analyze a local packet capture, run `pqsee analyze capture.pcap capture-results`.
 
+## Optional community reports
+
+PQSee 0.2.5 adds `--community-pqc-adoption` to live analysis. With capture privileges, run `pqsee analyze -i auto --live --duration 30 --community-pqc-adoption`. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV includes city, region, country, OS family, version, duration and aggregate counts. It excludes IP addresses and raw packets.
+
+Review the CSV and press Enter to keep it local. Choosing `y` opens a prefilled GitHub issue and sends the CSV in the URL. Creating the issue makes it public. See the [submission guide](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption) for SSH and pull request options.
+
 ## Build from source
 
 `pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. The crate uses the Rust 2024 edition. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
