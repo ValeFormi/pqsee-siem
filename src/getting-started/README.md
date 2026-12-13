@@ -126,20 +126,20 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 ### Share a community PQC adoption report (optional)
 
-The `--community-pqc-adoption` flag is available in the current source tree. The published 0.2.4 binary predates it. With [Rust and Cargo](https://rustup.rs/) installed, run `cargo install --locked --git https://github.com/ncsa/pqsee.git pqsee` to install the development version.
+Run one line in an empty, writable folder with [Cargo](https://rustup.rs/) on your `PATH`. It builds PQSee from GitHub into `./bin` and captures 30 seconds on the default interface. The 0.2.4 binary predates this feature.
 
 After capture, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate TLS, SSH and X.509 counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
 
 **Windows CMD or PowerShell as Administrator**
 
 ```cmd
-pqsee.exe analyze -i auto --live --duration 30 --community-pqc-adoption
+cmd.exe /d /c "cargo install --locked --root . --git https://github.com/ncsa/pqsee.git pqsee && .\bin\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption"
 ```
 
 **WSL 2, macOS and Linux**
 
 ```sh
-sudo "$(command -v pqsee)" analyze -i auto --live --duration 30 --community-pqc-adoption
+cargo install --locked --root . --git https://github.com/ncsa/pqsee.git pqsee && sudo ./bin/pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
 ```
 
 Review the CSV in your terminal. **The link contains the CSV and location.** Opening it sends that information to GitHub and may save it in browser history.
