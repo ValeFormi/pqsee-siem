@@ -53,7 +53,7 @@ impl Location {
     }
 }
 
-pub fn export(directory: &Path, seconds: u64) -> io::Result<Option<std::path::PathBuf>> {
+pub fn export(directory: &Path, seconds: u64) -> io::Result<Option<(std::path::PathBuf, String)>> {
     write_report(directory, seconds, Location::lookup)
 }
 
@@ -61,7 +61,7 @@ fn write_report(
     directory: &Path,
     seconds: u64,
     lookup: impl FnOnce() -> Option<Location>,
-) -> io::Result<Option<std::path::PathBuf>> {
+) -> io::Result<Option<(std::path::PathBuf, String)>> {
     use sha2::{Digest, Sha256};
     use std::io::Write;
 
@@ -121,7 +121,7 @@ fn write_report(
     let path = directory.join(format!("community-pqc-adoption-{}.csv", &hash[..16]));
     // A capture run via sudo must leave a report the invoking user can read.
     std::fs::File::create_new(&path)?.write_all(csv.as_bytes())?;
-    Ok(Some(path))
+    Ok(Some((path, csv)))
 }
 
 #[test]
@@ -139,10 +139,11 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
             .is_none()
     );
     std::fs::write(&daily, "header\nTOTAL,1,TLS,hybrid_key_exchange,3,2,1,secret,secret\nTOTAL,1,SSH,host_key,1,0,0,,\n").unwrap();
-    let path = write_report(dir.path(), 30, || Location::parse(
+    let (path, preview) = write_report(dir.path(), 30, || Location::parse(
         r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret"}"#.as_bytes()
     )).unwrap().unwrap();
     let csv = std::fs::read_to_string(path).unwrap();
+    assert_eq!(csv, preview);
     assert_eq!(csv.lines().count(), 3);
     assert!(csv.contains(",30,Montréal,Quebec,CA,TLS,hybrid_key_exchange,3,2,1,50.000000\n"));
     assert!(csv.ends_with(",30,Montréal,Quebec,CA,SSH,host_key,1,0,0,\n"));

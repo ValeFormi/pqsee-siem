@@ -1,4 +1,7 @@
+import base64
 import hashlib
+import issue
+from urllib.error import HTTPError
 import unittest
 from unittest.mock import patch
 
@@ -44,6 +47,37 @@ class Reports(unittest.TestCase):
             check(head="changed")
         with self.assertRaises(ValueError):
             check(base=b"changed")
+
+    def test_issue_import_is_create_only_and_closes_after_commit(self):
+        raw = f"{HEADER}\n{self.row}\n".encode()
+        event = dict(title=issue.TITLE, number=42, state="open",
+                     body=f"```csv\n{raw.decode()}```".replace("\n", "\r\n"))
+        missing = HTTPError("", 404, "Missing", {}, None)
+        self.addCleanup(missing.close)
+        with patch("issue.api", side_effect=[event, missing, {}, {}]) as api:
+            self.assertEqual(issue.process(event), "accepted")
+            create = api.call_args_list[2]
+            self.assertEqual(create.args[0], "PUT")
+            self.assertTrue(create.args[1].startswith("/contents/community-pqc-adoption/submissions/"))
+            self.assertEqual(base64.b64decode(create.kwargs["content"]), raw)
+            self.assertEqual(create.kwargs["branch"], "main")
+            self.assertNotIn("sha", create.kwargs)
+            api.assert_called_with("PATCH", "/issues/42", state="closed", state_reason="completed")
+        with patch("issue.api", side_effect=[event, {"content": base64.b64encode(raw)}, {}]) as api:
+            self.assertEqual(issue.process(event), "duplicate")
+            self.assertEqual([c.args[0] for c in api.call_args_list], ["GET", "GET", "PATCH"])
+        with patch("issue.api", side_effect=[event, missing, RuntimeError("failed write")]) as api:
+            with self.assertRaises(RuntimeError):
+                issue.process(event)
+            self.assertEqual(api.call_count, 3)
+
+    def test_ignores_unrelated_and_rejects_malformed_issues(self):
+        with patch("issue.api") as api:
+            self.assertEqual(issue.process(dict(title="Bug report")), "ignored")
+            for body in ("", "```csv\nprivate\n```", f"```csv\n{HEADER}\n{self.row}\n```\nextra"):
+                with self.assertRaises(ValueError):
+                    issue.process(dict(title=issue.TITLE, body=body))
+            api.assert_not_called()
 
     def test_rejects_renamed_file(self):
         with self.assertRaises(ValueError):

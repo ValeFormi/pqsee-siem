@@ -1,4 +1,4 @@
-mod community_pr;
+mod community;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -26,7 +26,7 @@ enum Command {
     /// Open a prefilled GitHub PR for a report already committed to your fork. No files are uploaded.
     CommunityPr {
         /// GitHub owner and fork branch, for example octocat:community-report
-        #[arg(value_name = "OWNER:BRANCH", value_parser = community_pr::compare_url)]
+        #[arg(value_name = "OWNER:BRANCH", value_parser = community::compare_url)]
         url: String,
         /// Print the link without launching a browser
         #[arg(long)]
@@ -84,7 +84,7 @@ enum Command {
         /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
         #[arg(long, requires = "live")]
         system_info: bool,
-        /// Save a local aggregate CSV with city, region and country from IPinfo (sees your public IP). No automatic submission.
+        /// Save a local aggregate CSV with city, region and country from IPinfo (sees your public IP). Review before opening a public GitHub issue.
         #[arg(long, requires = "interface")]
         community_pqc_adoption: bool,
         /// With --live: seconds between two updates of the statistics
@@ -241,12 +241,13 @@ fn main() -> ExitCode {
         }
         _ => None,
     };
+    let mut community_csv = None;
     let mut footer = None;
     match command {
         Command::CommunityPr { url, print_only } => {
             println!("{url}");
             if !print_only {
-                community_pr::open(&url);
+                community::open(&url);
             }
         }
         Command::Analyze {
@@ -441,9 +442,9 @@ fn main() -> ExitCode {
             };
             if community_pqc_adoption {
                 match report::write_community_pqc_adoption(&published.directory, capture_seconds) {
-                    Ok(Some(path)) => {
+                    Ok(Some((path, csv))) => {
                         println!("Local community report saved to {}. Review before sharing. No report uploaded.", path.display());
-                        println!("After committing the CSV to your fork, open the PR form with: pqsee community-pr OWNER:BRANCH");
+                        community_csv = Some(csv);
                     }
                     Ok(None) => eprintln!("No TLS, SSH or X.509 totals to include in the community report."),
                     Err(error) => {
@@ -527,6 +528,9 @@ fn main() -> ExitCode {
     }
     if let Some(text) = footer {
         println!("\n{text}");
+    }
+    if let Some(csv) = community_csv {
+        community::offer_issue(&csv);
     }
     ExitCode::SUCCESS
 }

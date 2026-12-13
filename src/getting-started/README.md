@@ -142,15 +142,12 @@ pqsee.exe analyze -i auto --live --duration 30 --community-pqc-adoption
 sudo "$(command -v pqsee)" analyze -i auto --live --duration 30 --community-pqc-adoption
 ```
 
-Review the `community-pqc-adoption-<id>.csv` in the results folder printed by PQSee. To contribute, [commit only that file to a branch in your fork](../../community-pqc-adoption/README.md#submit-a-report) under `community-pqc-adoption/submissions/`.
+Review the CSV in your terminal. **The link contains the CSV and location.** Opening it sends that information to GitHub and may save it in browser history.
 
-Open the prefilled GitHub pull request form as your regular user. Replace `octocat:community-report` with your GitHub username and branch. Add `--print-only` to copy the link over SSH.
+1. Type **y** to open a prefilled GitHub issue, **p** to print the link over SSH, or press **Enter** to keep the report local.
+2. Review the form and select **Create issue**. Your GitHub identity and the report will be public. Share only measurements you have permission to publish.
 
-```sh
-pqsee community-pr octocat:community-report
-```
-
-Review the changes on GitHub before selecting **Create pull request**. GitHub automatically merges a ready pull request that passes the single-report checks. **The file, location and your GitHub identity will be public.** Share only observations you have permission to publish.
+GitHub Actions validates the CSV, saves it once and closes the issue. You can also [submit a saved CSV or use a pull request](../../community-pqc-adoption/README.md#submit-a-saved-csv).
 
 ## Build from Source
 
