@@ -1,3 +1,38 @@
+# PQSee 0.2.6
+
+## Compare PQC and classical algorithms
+
+Optional community reports now include [algorithm details](https://github.com/ncsa/pqsee/tree/v0.2.6/community-pqc-adoption#algorithm-details) for TLS, SSH and X.509. The 28-column CSV has one summary row per measure and separate rows for algorithm name, family, type, origin, standardization status, count and percentage. PQSee combines aliases and keeps unknown identifiers unnamed.
+
+The community summary compares PQC and classical counts and shares by measure. Hybrid and composite algorithms count once toward PQC. The comparison excludes unclassified observations. Individual algorithm percentages use all records with an observed algorithm. The importer still accepts 12- and 21-column reports.
+
+Add `--community-pqc-adoption` to either live command below to opt in. IPinfo sees your public IP during the location lookup. Review the CSV before opening the prefilled GitHub issue. Its URL contains your approximate location and counts. Press Enter to keep the file local.
+
+[Community reporting guide](https://github.com/ncsa/pqsee/blob/v0.2.6/src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) · [PQSee 0.2.6 on crates.io](https://crates.io/crates/pqsee/0.2.6)
+
+## Download PQSee 0.2.6
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-0.2.6-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-0.2.6-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-0.2.6-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-0.2.6-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-0.2.6-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.2.6/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-0.2.6-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.2.6/pqsee-source.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
+Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a terminal in the download folder. For a 30-second live view, run the command for your system.
+
+| Terminal | Command |
+|---|---|
+| Windows CMD or PowerShell as Administrator | `.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30` |
+| macOS, Linux, WSL 2 | `chmod +x ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30` |
+
+To try the sample without capture privileges, extract the sample ZIP and run `.\pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
+
 # PQSee 0.2.5
 
 ## Optional community PQC adoption reports

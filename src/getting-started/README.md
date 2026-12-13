@@ -126,7 +126,7 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 ### Share a community PQC adoption report (optional)
 
-[PQSee 0.2.5](https://github.com/ncsa/pqsee/releases/tag/v0.2.5) introduced `--community-pqc-adoption`. You can share a report with a GitHub account. No fork or Git installation is required.
+With [PQSee 0.2.6](https://github.com/ncsa/pqsee/releases/tag/v0.2.6), `--community-pqc-adoption` saves a 28-column CSV with PQC and classical algorithm counts. You can share a report with a GitHub account. No fork or Git installation is required.
 
 Start in an empty, writable folder. Each command downloads uv and the [latest PQSee binary](https://github.com/ncsa/pqsee/releases/latest), verifies the binary’s SHA-256 checksum and captures 30 seconds on the default interface. No Rust or Cargo installation is required.
 
@@ -146,7 +146,7 @@ curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
 
-Review the CSV in your terminal. Development builds also include [recognized algorithm names and counts](../../community-pqc-adoption/README.md#algorithm-details). **The link contains the CSV and location.** Opening it sends that information to GitHub and may save it in browser history.
+Review the CSV in your terminal. The report includes [recognized algorithm names and counts](../../community-pqc-adoption/README.md#algorithm-details). **The link contains the CSV and location.** Opening it sends that information to GitHub and may save it in browser history.
 
 1. Type **y** to open a prefilled GitHub issue, **p** to print the link over SSH, or press **Enter** to keep the report local.
 2. Review the form and select **Create issue**. Your GitHub identity and the report will be public. Share only measurements you have permission to publish.

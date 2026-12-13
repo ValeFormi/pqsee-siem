@@ -133,7 +133,7 @@ curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
 
-Starting with PQSee 0.2.5, you can [share a community PQC adoption report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
+PQSee 0.2.6 adds [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details) to [optional community reports](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
 
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.

@@ -16,7 +16,7 @@ To analyze a local packet capture, run `pqsee analyze capture.pcap capture-resul
 
 ## Optional community reports
 
-PQSee 0.2.5 adds `--community-pqc-adoption` to live analysis. With capture privileges, run `pqsee analyze -i auto --live --duration 30 --community-pqc-adoption`. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV includes city, region, country, OS family, version, duration, aggregate counts and per-algorithm details for recognized labels. It excludes IP addresses and raw packets.
+PQSee 0.2.6 adds [per-algorithm counts and percentages](https://github.com/ncsa/pqsee/tree/v0.2.6/community-pqc-adoption#algorithm-details) to the 28-column community CSV. With capture privileges, run `pqsee analyze -i auto --live --duration 30 --community-pqc-adoption`. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV includes city, region, country, OS family, version, duration, aggregate counts and per-algorithm details for recognized labels. It excludes IP addresses and raw packets.
 
 Review the CSV and press Enter to keep it local. Choosing `y` opens a prefilled GitHub issue and sends the CSV in the URL. Creating the issue makes it public. See the [submission guide](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption) for SSH and pull request options.
 

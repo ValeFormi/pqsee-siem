@@ -41,7 +41,7 @@ The summary pools counts separately for each measure. A single connection can co
 
 ## Algorithm details
 
-The development build produces 28 columns. The importer also accepts earlier 12- and 21-column files. Only reports with individual algorithm counts contribute to the algorithm table.
+PQSee 0.2.6 produces a 28-column CSV. The importer also accepts earlier 12- and 21-column files. Only reports with individual algorithm counts contribute to the algorithm table.
 
 Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
 
@@ -58,7 +58,7 @@ Each protocol and measure has one summary row with the seven algorithm fields bl
 
 ## Compare PQC and classical use
 
-The development build adds nine aggregate counters to each protocol and measure. PQSee 0.2.5 submissions still contribute to the original adoption summary. They lack the detail needed for the new comparison, so the workflow leaves them out of this table.
+PQSee 0.2.6 adds nine aggregate counters to each protocol and measure. PQSee 0.2.5 submissions still contribute to the original adoption summary. They lack the detail needed for the new comparison, so the workflow leaves them out of this table.
 
 ### Example of a 30-second report
 
@@ -79,7 +79,7 @@ Each hybrid or composite counts once on the PQC side. Unclassified values stay s
 
 ### Catalog types and report columns
 
-The [identifier catalog](../CATALOG.md) contains 336 entries. These are definitions, not traffic volumes. The development CSV carries both counts by type and a breakdown of recognized algorithms. Examples below illustrate how a recognized label maps to a type.
+The [identifier catalog](../CATALOG.md) contains 336 entries. These are definitions, not traffic volumes. The 0.2.6 CSV carries both counts by type and a breakdown of recognized algorithms. Examples below illustrate how a recognized label maps to a type.
 
 | New counter | Catalog entries | Example |
 |---|---:|---|
