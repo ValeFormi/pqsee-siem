@@ -138,6 +138,11 @@ pub(crate) struct Ssh {
     kex_seen: bool,
     kex_orig: bool,
     kex_cache: Vec<u8>,
+    /// The negotiated key exchange is one this Zeek release's binpac
+    /// knows. Compatibility mode logs no host key and infers no
+    /// authentication outcome for unknown exchanges (FrodoKEM under
+    /// Zeek 9.0.2, ML-KEM under Zeek 8); Native mode does both.
+    kex_known: bool,
     // SSH.cc
     saw_encrypted_client_data: bool,
     service_accept_size: i64,
@@ -158,10 +163,10 @@ fn name_list(zeek: ZeekVersion, list: &[u8]) -> Vec<Vec<u8>> {
     loop {
         let (end, next) = super::kexinit::next_name(rest);
         let name = &rest[..end];
-        if zeek == ZeekVersion::V9 || !name.is_empty() {
+        if zeek != ZeekVersion::V8 || !name.is_empty() {
             names.push(name.to_vec());
         }
-        if zeek == ZeekVersion::V9 && names.len() >= MAX_KEXINIT_ALGORITHMS {
+        if zeek != ZeekVersion::V8 && names.len() >= MAX_KEXINIT_ALGORITHMS {
             break;
         }
         match next {
@@ -199,14 +204,14 @@ fn kex_state(zeek: ZeekVersion, algorithm: &[u8]) -> Option<State> {
         | b"diffie-hellman-group14-sha1"
         | b"diffie-hellman-group14-sha256"
         | b"diffie-hellman-group16-sha512" => Some(State::KexDh),
-        b"diffie-hellman-group18-sha512" if zeek == ZeekVersion::V9 => Some(State::KexDh),
+        b"diffie-hellman-group18-sha512" if zeek != ZeekVersion::V8 => Some(State::KexDh),
         b"diffie-hellman-group-exchange-sha1" | b"diffie-hellman-group-exchange-sha256" => Some(State::KexDhGex),
         _ if starts(b"gss-") => Some(State::KexGss),
         b"ecmqv-sha2" => Some(State::KexEcc),
         _ if starts(b"ecdh-sha2-") || starts(b"curve25519-sha256") || starts(b"sntrup761x25519-sha512") => {
             Some(State::KexEcc)
         }
-        _ if starts(b"mlkem") && zeek == ZeekVersion::V9 => Some(State::KexEcc),
+        _ if starts(b"mlkem") && zeek != ZeekVersion::V8 => Some(State::KexEcc),
         _ => None,
     }
 }
@@ -246,8 +251,8 @@ fn base64(data: &[u8]) -> String {
 /// cuts to 32 base64 characters, or Zeek 8's MD5 in colon-separated hex.
 fn host_key_digest(zeek: ZeekVersion, key: &[u8]) -> String {
     match zeek {
-        ZeekVersion::V9 => format!("SHA256:{}", &base64(&Sha256::digest(key))[..32]),
         ZeekVersion::V8 => Md5::digest(key).iter().map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":"),
+        _ => format!("SHA256:{}", &base64(&Sha256::digest(key))[..32]),
     }
 }
 
@@ -266,6 +271,7 @@ impl Ssh {
             kex_seen: false,
             kex_orig: false,
             kex_cache: Vec::new(),
+            kex_known: false,
             saw_encrypted_client_data: false,
             service_accept_size: 0,
             userauth_failure_size: 0,
@@ -349,7 +355,12 @@ impl Ssh {
         let digest = host_key_digest(self.zeek, key);
         let extended = self.features.extended;
         if let Some(info) = self.info.as_mut() {
-            info.host_key = Some(digest);
+            // Compatibility mode logs no host key for key exchanges the
+            // Zeek release does not know, even when extended mode parses
+            // the reply for pqsee.* fields.
+            if !self.zeek.is_compat() || self.kex_known {
+                info.host_key = Some(digest);
+            }
             if extended {
                 let first_string = |blob: &[u8]| Cursor { data: blob }.string().ok().map(<[u8]>::to_vec);
                 info.host_key_type = first_string(key);
@@ -418,7 +429,7 @@ impl Ssh {
             }
         }
         if let Some(v) = &info.host_key {
-            line.str(if self.zeek == ZeekVersion::V9 { "host_key_fingerprint" } else { "host_key" }, v);
+            line.str(if self.zeek != ZeekVersion::V8 { "host_key_fingerprint" } else { "host_key" }, v);
         }
         if self.features.extended {
             for (side, name) in [(0, "client"), (1, "server")] {
@@ -496,13 +507,14 @@ impl Ssh {
             }
             let names = list.split(|b| *b == b',').map(<[u8]>::to_vec);
             match self.zeek {
-                ZeekVersion::V9 => names.take(MAX_KEXINIT_ALGORITHMS).collect(),
                 ZeekVersion::V8 => names.filter(|n| !n.is_empty()).collect(),
+                _ => names.take(MAX_KEXINIT_ALGORITHMS).collect(),
             }
         };
         let (client, server) = (split(client), split(server));
         // Both versions stop at the first common algorithm, known or not.
         let Some(algorithm) = client.iter().find(|c| server.contains(c)) else { return };
+        self.kex_known = kex_state(self.zeek, algorithm).is_some();
         let state = match kex_state(self.zeek, algorithm) {
             Some(state) => Some(state),
             None if self.features.extended => Some(extended_kex_state(algorithm)),
@@ -573,7 +585,7 @@ impl Ssh {
             let total = match self.version {
                 // Zeek 9 clamps the declared length; Zeek 8 does not.
                 Version::Ssh2 => {
-                    let cap = (self.zeek == ZeekVersion::V9).then_some(MAX_PACKET_LENGTH);
+                    let cap = (self.zeek != ZeekVersion::V8).then_some(MAX_PACKET_LENGTH);
                     let Some(total) = super::sshpacket::declared_total(buffer, cap) else {
                         at += skip;
                         break;
@@ -583,7 +595,7 @@ impl Ssh {
                 Version::Ssh1 => {
                     // The Zeek 9 clamp applied to both versions in main.
                     let mut length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as u64;
-                    if self.zeek == ZeekVersion::V9 {
+                    if self.zeek != ZeekVersion::V8 {
                         length = length.min(MAX_PACKET_LENGTH as u64);
                     }
                     length + 4 + 8 - (length % 8)
@@ -762,6 +774,12 @@ impl Ssh {
         if self.auth_decision_made || self.version != Version::Ssh2 {
             return Ok(());
         }
+        // Zeek's binpac stops at key exchanges it does not know
+        // (ssh_unknown_kex_algorithm), so it never reaches the encrypted
+        // state or infers an authentication outcome for them.
+        if self.zeek.is_compat() && !self.kex_known {
+            return Ok(());
+        }
         if is_orig {
             self.saw_encrypted_client_data = true;
             return Ok(());
@@ -835,6 +853,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn version_parsing_defaults_to_native() {
+        assert_eq!(ZeekVersion::parse("native").unwrap(), ZeekVersion::Native);
+        assert_eq!(ZeekVersion::parse("9").unwrap(), ZeekVersion::V9);
+        assert_eq!(ZeekVersion::parse("v8").unwrap(), ZeekVersion::V8);
+        assert!(ZeekVersion::parse("7").is_err());
+        assert_eq!(ZeekVersion::default(), ZeekVersion::Native);
+    }
+
+    #[test]
     fn fingerprints_match_zeek() {
         assert_eq!(base64(b"any carnal pleas"), "YW55IGNhcm5hbCBwbGVhcw==");
         assert_eq!(base64(b"any carnal pleasu"), "YW55IGNhcm5hbCBwbGVhc3U=");
@@ -846,6 +873,8 @@ mod tests {
     #[test]
     fn key_exchange_states() {
         assert_eq!(kex_state(ZeekVersion::V9, b"mlkem768x25519-sha256"), Some(State::KexEcc));
+        // Native follows the newer release's knowledge.
+        assert_eq!(kex_state(ZeekVersion::Native, b"mlkem768x25519-sha256"), Some(State::KexEcc));
         assert_eq!(kex_state(ZeekVersion::V8, b"mlkem768x25519-sha256"), None);
         assert_eq!(kex_state(ZeekVersion::V8, b"sntrup761x25519-sha512@openssh.com"), Some(State::KexEcc));
         assert_eq!(kex_state(ZeekVersion::V9, b"x25519-kyber-512r3-sha256-d00@amazon.com"), None);

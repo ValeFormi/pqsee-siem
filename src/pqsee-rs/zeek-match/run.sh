@@ -123,12 +123,14 @@ echo "$PROFILE/$TIER: $passed/$total captures passed; reports in $RESULTS"
 
 # Tier-level register hygiene: every profile-applicable entry must have
 # suppressed at least one diff somewhere in this tier, else it is stale.
-STALE=$(python3 - "$RESULTS" "$HERE/known-differences.json" "$PROFILE" <<'PYEOF'
+STALE=$(python3 - "$RESULTS" "$HERE/known-differences.json" "$PROFILE" "$TIER" <<'PYEOF'
 import glob, json, sys
-results, register_path, profile = sys.argv[1], sys.argv[2], sys.argv[3]
+results, register_path, profile, tier = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 with open(register_path) as fh:
     entries = json.load(fh)["entries"]
-applicable = {e["id"] for e in entries if "profiles" not in e or profile in e["profiles"]}
+applicable = {e["id"] for e in entries
+              if ("profiles" not in e or profile in e["profiles"])
+              and ("tiers" not in e or tier in e["tiers"])}
 used = set()
 for path in glob.glob(results + "/*.json"):
     with open(path) as fh:

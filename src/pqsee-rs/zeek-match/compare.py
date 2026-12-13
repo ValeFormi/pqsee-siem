@@ -101,23 +101,44 @@ def main():
                     return entry["id"]
         return None
 
+    def when_matches(record, when):
+        if "any_of" in when:
+            return any(when_matches(record, sub) for sub in when["any_of"])
+        if "resp_p_in" in when and record.get("id.resp_p") not in when["resp_p_in"]:
+            return False
+        if "field_in" in when:
+            cond = when["field_in"]
+            if record.get(cond["field"]) not in cond["values"]:
+                return False
+        if "field_prefix" in when:
+            cond = when["field_prefix"]
+            value = record.get(cond["field"])
+            if not isinstance(value, str) or not value.startswith(cond["prefix"]):
+                return False
+        if "field_absent" in when:
+            if any(record.get(field) is not None for field in when["field_absent"]):
+                return False
+        return True
+
     def missing_suppressed(log, side, record):
         for entry in register:
             if entry.get("kind") != "missing_record":
                 continue
             if entry.get("log") not in (None, log) or entry.get("side") != side:
                 continue
-            when = entry.get("when", {})
-            if "resp_p_in" in when and record.get("id.resp_p") not in when["resp_p_in"]:
+            if "profiles" in entry and args.profile not in entry["profiles"]:
                 continue
-            if "field_in" in when:
-                cond = when["field_in"]
-                if record.get(cond["field"]) not in cond["values"]:
-                    continue
-            return entry["id"]
+            if when_matches(record, entry.get("when", {})):
+                return entry["id"]
         return None
 
     summary = {}
+    # Fingerprints of certificates whose ssl record is missing on the
+    # pqsee side under a register entry (STARTTLS in the default
+    # profile, DTLS, ...). Their x509 records are missing for the same
+    # reason and inherit the entry: x509.log has no connection fields
+    # to key a condition on, but the ssl record names the chain.
+    cert_cascade = {}
     for kind in KINDS:
         zeek_records = load_zeek(args.zeek_dir, kind)
         pqsee_records = load_pqsee(args.pqsee_dir, kind)
@@ -144,8 +165,14 @@ def main():
                     })
             for zr in zlist[paired:]:
                 rid = missing_suppressed(kind, "pqsee", zr)
+                if rid is None and kind == "x509":
+                    rid = cert_cascade.get(zr.get("fingerprint"))
                 if rid:
                     used.add(rid)
+                if kind == "ssl" and rid:
+                    for field in ("cert_chain_fps", "client_cert_chain_fps"):
+                        for fp in zr.get(field) or []:
+                            cert_cascade[fp] = rid
                 diffs.append({
                     "log": kind, "key": str(key), "field": "(record)",
                     "zeek": "present", "pqsee": "missing", "register": rid,

@@ -421,7 +421,7 @@ impl Tls {
         line.str("ssl_history", &info.history);
         let cap = |fps: &[String]| -> Vec<String> {
             // Log::default_max_field_container_elements in Zeek 9.
-            fps.iter().take(if self.zeek == ZeekVersion::V9 { 100 } else { usize::MAX }).cloned().collect()
+            fps.iter().take(if self.zeek != ZeekVersion::V8 { 100 } else { usize::MAX }).cloned().collect()
         };
         if let Some(v) = &info.cert_chain_fps {
             line.list("cert_chain_fps", &cap(v));
@@ -433,7 +433,7 @@ impl Tls {
             line.bool("sni_matches_cert", v);
         }
         if self.features.ssl_log_ext || self.features.extended {
-            info.ext.write(&mut line, if self.zeek == ZeekVersion::V9 { 100 } else { usize::MAX });
+            info.ext.write(&mut line, if self.zeek != ZeekVersion::V8 { 100 } else { usize::MAX });
         }
         if self.features.extended {
             line.str("pqsee.transport", self.transport);
@@ -646,7 +646,7 @@ impl Tls {
 
     /// file_sniff, x509_certificate and file_state_remove for one certificate.
     fn certificate_file(&mut self, ctx: &mut Ctx, is_client: bool, host_cert: bool, der: &[u8]) -> io::Result<()> {
-        let certificate = x509::parse(der, self.zeek == ZeekVersion::V8, self.features.extended);
+        let certificate = x509::parse(der, self.zeek, self.features.extended);
         if let Some(cert) = &certificate {
             if ctx.sink.first_sighting(&cert.fingerprint, host_cert, is_client, ctx.now) {
                 let mut line = JsonLine::new();
@@ -1071,7 +1071,7 @@ impl Tls {
     /// by the end of the message in Zeek 8.
     fn extensions(&mut self, ctx: &mut Ctx, is_orig: bool, msg_type: u8, c: &mut Cursor) -> Result<(), HandshakeError> {
         let ext_len = c.optional_u16()?;
-        let mut list = if self.zeek == ZeekVersion::V9 {
+        let mut list = if self.zeek != ZeekVersion::V8 {
             Cursor::new(c.take(usize::from(ext_len.unwrap_or(0)))?)
         } else {
             Cursor::new(c.rest())
@@ -1137,13 +1137,13 @@ impl Tls {
                     ext.hashalgs = Some(schemes.iter().map(|s| (s >> 8) as u8).collect());
                 }
             }
-            50 if self.zeek == ZeekVersion::V9 || self.features.extended => {
+            50 if self.zeek != ZeekVersion::V8 || self.features.extended => {
                 // Zeek 8 does not parse signature_algorithms_cert; extended
                 // mode reads it without letting a parse error stop Zeek 8's
                 // analyzer.
                 let schemes = match signature_algorithms(&mut c) {
                     Ok(schemes) => schemes,
-                    Err(e) if self.zeek == ZeekVersion::V9 => return Err(e),
+                    Err(e) if self.zeek != ZeekVersion::V8 => return Err(e),
                     Err(_) => return Ok(()),
                 };
                 if let Some(extra) = self.extra(ctx).filter(|_| is_client) {
@@ -1290,7 +1290,7 @@ impl Tls {
                 let n = c.u8()?;
                 c.take(usize::from(n))?;
             }
-            65037 if self.zeek == ZeekVersion::V9 => {
+            65037 if self.zeek != ZeekVersion::V8 => {
                 if c.u8()? == 0 {
                     let (kdf, aead) = (c.u16()?, c.u16()?);
                     c.u8()?;
@@ -1314,7 +1314,7 @@ impl Tls {
         let mut list = Cursor::new(c.take(length as usize)?);
         let mut certificates = Vec::new();
         while !list.is_empty() {
-            if self.zeek == ZeekVersion::V9 && self.certificates_seen >= MAX_CERTIFICATES {
+            if self.zeek != ZeekVersion::V8 && self.certificates_seen >= MAX_CERTIFICATES {
                 break;
             }
             let Some((_, after)) = super::tlsbody::next_certificate(list.data) else {
@@ -1322,7 +1322,7 @@ impl Tls {
             };
             let full = list.take(after)?;
             certificates.push(full[3..].to_vec());
-            if self.zeek == ZeekVersion::V9 {
+            if self.zeek != ZeekVersion::V8 {
                 self.certificates_seen += 1;
                 if self.certificates_seen >= MAX_CERTIFICATES {
                     break;

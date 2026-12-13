@@ -1,13 +1,14 @@
-//! Reads pcap and pcapng captures without Zeek and writes the ssl, ssh and
-//! x509 logs Zeek would write, as hourly JSON archives that `pqsee analyze`
-//! and `pqsee enrich` read.
+//! Reads pcap and pcapng captures without Zeek and writes ssl, ssh and
+//! x509 logs as hourly JSON archives that `pqsee analyze` and
+//! `pqsee enrich` read. By default the logs are PQSee's own (`Native`);
+//! `--zeek 8` and `--zeek 9` select the log schema and analyzer behavior
+//! of each Zeek release instead, for 1:1 compatibility; see
+//! [`ZeekVersion`].
 //!
-//! The pipeline mirrors Zeek: [`decode`] strips link layers and tunnels,
+//! The pipeline mirrors Zeek's: [`decode`] strips link layers and tunnels,
 //! [`tcp`] tracks and reassembles connections and attaches analyzers by port
 //! or by Zeek's dynamic protocol detection signatures, and [`tls`] and
-//! [`ssh`] port Zeek's binpac grammars and base scripts. `--zeek 8` and
-//! `--zeek 9` select the log schema and the analyzer behavior of each
-//! release; see [`ZeekVersion`].
+//! [`ssh`] port Zeek's binpac grammars and base scripts.
 
 pub mod decode;
 mod dns;
@@ -48,7 +49,14 @@ use std::path::{Path, PathBuf};
 
 use json::JsonLine;
 
-/// The Zeek release whose logs the capture parser reproduces.
+/// Whose logs the capture parser reproduces: PQSee's own (`Native`, the
+/// default), or a Zeek release's (`--zeek 8`, `--zeek 9`), blind spots
+/// included. Compatibility mode also matches Zeek where Zeek sees less
+/// than the wire offers: no SSH authentication inference, host key or
+/// reply parsing for key exchanges binpac does not know (FrodoKEM under
+/// Zeek 9.0.2, ML-KEM under Zeek 8); no `certificate.key_type` for
+/// ML-KEM keys (Zeek 9); and no certificate at all when OpenSSL's strict
+/// DER decoder rejects it, such as a non-minimal serial INTEGER.
 ///
 /// Zeek 8 differs from Zeek 9 in what reaches the logs:
 /// * ssh.log names the host key `host_key` (an MD5 colon-hex digest) instead
@@ -62,25 +70,44 @@ use json::JsonLine;
 /// * Port 465 is not a TLS port, the TLS detection signatures only match in
 ///   the expected direction, hello extensions run to the end of the message,
 ///   and there is no limit of 100 certificates per message.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum ZeekVersion {
+    /// PQSee's own output: the fresh parser's best reading of the wire,
+    /// with the newest naming and no Zeek blind spots. This is the
+    /// default; `--zeek 8` and `--zeek 9` opt into compatibility.
+    #[default]
+    Native,
     V8,
     V9,
 }
 
 impl ZeekVersion {
     pub fn parse(text: &str) -> Result<Self, String> {
-        match text.trim_start_matches(['v', 'V']).split('.').next() {
-            Some("8") => Ok(ZeekVersion::V8),
-            Some("9") => Ok(ZeekVersion::V9),
-            _ => Err(format!("unsupported Zeek version {text:?}; use 8 or 9")),
+        match text.trim().to_ascii_lowercase().as_str() {
+            "native" | "pqsee" => Ok(ZeekVersion::Native),
+            _ => match text.trim_start_matches(['v', 'V']).split('.').next() {
+                Some("8") => Ok(ZeekVersion::V8),
+                Some("9") => Ok(ZeekVersion::V9),
+                _ => Err(format!("unsupported Zeek version {text:?}; use 8, 9 or native")),
+            },
         }
+    }
+
+    /// Compatibility personalities reproduce a Zeek release's logs
+    /// exactly, blind spots included. Native follows the newer
+    /// behavior everywhere the releases differ, plus PQSee's own
+    /// superset (parse every key exchange reply, name ML-KEM keys,
+    /// accept non-canonical DER serials, infer SSH authentication
+    /// for key exchanges Zeek does not know).
+    pub(crate) fn is_compat(self) -> bool {
+        self != ZeekVersion::Native
     }
 }
 
 impl fmt::Display for ZeekVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            ZeekVersion::Native => "native",
             ZeekVersion::V8 => "8",
             ZeekVersion::V9 => "9",
         })

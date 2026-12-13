@@ -421,7 +421,7 @@ ssl.23:00:00-00:00:00.log.gz
 x509.23:00:00-00:00:00.log.gz
 ```
 
-Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended`, a record has the fields of Zeek 9, and `--zeek 8` selects the fields of Zeek 8.
+Each line of a log is one JSON record with Zeek's field names. With `--extended`, a record also has fields that start with `pqsee.`, such as `pqsee.group` (the code point of the selected group) and `pqsee.client_key_share_bytes` (the size of each client key share). Without `--extended` and without a `--zeek` flag, a record is PQSee's own reading: it names ML-KEM certificate keys, accepts certificates OpenSSL rejects, and infers SSH authentication for key exchanges Zeek does not know. `--zeek 9` selects the fields and blind spots of Zeek 9 exactly, and `--zeek 8` selects those of Zeek 8.
 
 ## 6. Logs from Zeek 8 and Zeek 9
 

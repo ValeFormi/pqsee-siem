@@ -12,7 +12,10 @@
 //!
 //! Zeek 8 names only "rsa", "dsa" and "ecdsa" keys and measures only those;
 //! every other key, ML-DSA included, logs no key_type and no key_length.
-//! Zeek 9 also caps each SAN list at 500 entries and all of them at 1500.
+//! Zeek 9 also caps each SAN list at 500 entries and all of them at 1500,
+//! but logs no key_type or key_length for ML-KEM keys. PQSee's Native
+//! mode names ML-KEM keys too and accepts certificates whose serial
+//! INTEGER is not minimally encoded, which OpenSSL (and so Zeek) rejects.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
@@ -20,6 +23,7 @@ use sha2::{Digest, Sha256};
 
 use super::json::JsonLine;
 use super::oid_names::{CURVES, OID_NAMES};
+use super::ZeekVersion;
 
 struct Tlv<'a> {
     tag: u8,
@@ -526,10 +530,15 @@ pub(crate) fn ocsp_signature_oid(der: &[u8]) -> Option<String> {
 }
 
 /// Parses a DER certificate. Returns `None` when OpenSSL would reject it.
-/// `zeek8` selects Zeek 8's key fields; otherwise the output matches Zeek 9.
-/// `extended` adds the dotted key, signature and key parameter OIDs as
-/// `pqsee.*` fields, so the catalog can name algorithms OpenSSL does not know.
-pub fn parse(der: &[u8], zeek8: bool, extended: bool) -> Option<Certificate> {
+/// `zeek` selects the personality: V8 logs only classical key types, V9
+/// additionally omits ML-KEM key type and length and rejects
+/// certificates OpenSSL's strict DER decoder refuses (such as a
+/// non-minimal serial INTEGER); Native keeps the fresh parser's
+/// tolerant reading. `extended` adds the dotted key, signature and key
+/// parameter OIDs as `pqsee.*` fields, so the catalog can name
+/// algorithms OpenSSL does not know.
+pub fn parse(der: &[u8], zeek: ZeekVersion, extended: bool) -> Option<Certificate> {
+    let zeek8 = zeek == ZeekVersion::V8;
     let (certificate, _) = tlv(der)?;
     if certificate.tag != 0x30 {
         return None;
@@ -551,6 +560,19 @@ pub fn parse(der: &[u8], zeek8: bool, extended: bool) -> Option<Certificate> {
         _ => 1,
     };
     let serial = fields.next().filter(|s| s.tag == 0x02)?;
+    // OpenSSL's DER decoder requires minimal INTEGER encodings; a serial
+    // with a redundant leading zero byte makes it reject the whole
+    // certificate, and Zeek drops the record. Native mode keeps PQSee's
+    // tolerant reading. Evidence: x509-certificate/
+    // 2.16.840.1.101.3.4.3.32-hash-ml-dsa-44-with-sha512.pcap, second
+    // certificate (serial 00 19 A8 ...), which Zeek 9.0.2 omits from
+    // both x509.log and cert_chain_fps while OpenSSL rejects it too.
+    if zeek.is_compat()
+        && serial.body.len() >= 2
+        && ((serial.body[0] == 0x00 && serial.body[1] < 0x80) || (serial.body[0] == 0xff && serial.body[1] >= 0x80))
+    {
+        return None;
+    }
     let _inner_signature = fields.next().filter(|s| s.tag == 0x30)?;
     let issuer = fields.next().filter(|s| s.tag == 0x30)?;
     let validity = fields.next().filter(|s| s.tag == 0x30)?;
@@ -587,6 +609,10 @@ pub fn parse(der: &[u8], zeek8: bool, extended: bool) -> Option<Certificate> {
 
     let key = key_bits.and_then(|k| k.body.get(1..)).and_then(|k| public_key(&key_oid, parameters.as_ref(), k));
     let key = key.filter(|k| !zeek8 || matches!(k.kind.as_str(), "rsa" | "dsa" | "ecdsa"));
+    // Zeek 9.0.2 logs neither key_type nor key_length for ML-KEM keys
+    // (its EVP_PKEY mapping has no ML-KEM entry); ML-DSA and SLH-DSA keys
+    // do log. Native mode names ML-KEM keys like every other PQ key.
+    let key = key.filter(|k| zeek != ZeekVersion::V9 || !k.kind.starts_with("ML-KEM"));
     if let Some(key) = key {
         line.str("certificate.key_type", &key.kind);
         if let Some(length) = key.length.filter(|l| *l > 0) {
@@ -728,6 +754,65 @@ mod tests {
         assert_eq!(oid_text(&[0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x11]).unwrap(), "2.16.840.1.101.3.4.3.17");
         assert_eq!(object_text("2.16.840.1.101.3.4.3.17"), "ML-DSA-44");
         assert_eq!(object_text("1.2.3.4"), "1.2.3.4");
+    }
+
+    fn tlv(tag: u8, body: &[u8]) -> Vec<u8> {
+        let mut out = vec![tag];
+        if body.len() < 128 {
+            out.push(body.len() as u8);
+        } else if body.len() < 256 {
+            out.extend([0x81, body.len() as u8]);
+        } else {
+            out.extend([0x82, (body.len() >> 8) as u8, body.len() as u8]);
+        }
+        out.extend(body);
+        out
+    }
+
+    fn cert_with(serial: &[u8], key_oid: &[u8], key_len: usize) -> Vec<u8> {
+        let oid = |body: &[u8]| tlv(0x06, body);
+        let sig_alg = tlv(0x30, &oid(&[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]));
+        let mut spki_body = tlv(0x30, &oid(key_oid));
+        let mut bits = vec![0u8];
+        bits.extend(std::iter::repeat(0u8).take(key_len));
+        spki_body.extend(tlv(0x03, &bits));
+        let spki = tlv(0x30, &spki_body);
+        let validity = tlv(0x30, &[tlv(0x17, b"261201000000Z"), tlv(0x17, b"271201000000Z")].concat());
+        let mut tbs_body = tlv(0xa0, &tlv(0x02, &[2]));
+        tbs_body.extend(tlv(0x02, serial));
+        tbs_body.extend(sig_alg.clone());
+        tbs_body.extend(tlv(0x30, &[]));
+        tbs_body.extend(validity);
+        tbs_body.extend(tlv(0x30, &[]));
+        tbs_body.extend(spki);
+        let tbs = tlv(0x30, &tbs_body);
+        let mut cert_body = tbs;
+        cert_body.extend(sig_alg);
+        cert_body.extend(tlv(0x03, &[0, 1, 2, 3]));
+        tlv(0x30, &cert_body)
+    }
+
+    #[test]
+    fn compatibility_modes_match_zeek_blind_spots() {
+        // ML-KEM-768 key OID 2.16.840.1.101.3.4.4.2, 1,184-byte public key.
+        let mlkem768 = [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x04, 0x02];
+        let cert = cert_with(&[0x19, 0xa8], &mlkem768, 1184);
+        let native = parse(&cert, ZeekVersion::Native, false).expect("native parses ML-KEM cert");
+        let fields = native.fields.finish();
+        assert!(fields.contains("\"certificate.key_type\":\"ML-KEM-768\""), "{fields}");
+        assert!(fields.contains("\"certificate.key_length\":768"), "{fields}");
+        // Zeek 9.0.2 logs neither field for ML-KEM keys.
+        let v9 = parse(&cert, ZeekVersion::V9, false).expect("zeek 9 parses ML-KEM cert");
+        assert!(!v9.fields.finish().contains("certificate.key_type"));
+        // Zeek 8 logs no key type for non-classical keys either.
+        let v8 = parse(&cert, ZeekVersion::V8, false).expect("zeek 8 parses ML-KEM cert");
+        assert!(!v8.fields.finish().contains("certificate.key_type"));
+        // A redundant leading zero in the serial is non-minimal DER:
+        // OpenSSL rejects the certificate and Zeek drops it; Native keeps it.
+        let sloppy = cert_with(&[0x00, 0x19, 0xa8], &mlkem768, 1184);
+        assert!(parse(&sloppy, ZeekVersion::Native, false).is_some());
+        assert!(parse(&sloppy, ZeekVersion::V9, false).is_none());
+        assert!(parse(&sloppy, ZeekVersion::V8, false).is_none());
     }
 
     #[test]

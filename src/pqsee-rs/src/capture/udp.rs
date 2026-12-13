@@ -206,7 +206,7 @@ struct Quic {
 
 impl Quic {
     fn new(zeek: ZeekVersion) -> Self {
-        Quic { v9: zeek == ZeekVersion::V9, client_cid_len: 0, initial_dcid: None, keys: None, crypto: [None, None], disabled: false }
+        Quic { v9: zeek != ZeekVersion::V8, client_cid_len: 0, initial_dcid: None, keys: None, crypto: [None, None], disabled: false }
     }
 
     fn can_decrypt(&self, is_orig: bool) -> bool {
@@ -427,7 +427,7 @@ impl QuicTable {
             let flip = likely.contains(&seg.sport) && !likely.contains(&seg.dport);
             let (orig_h, orig_p, resp_h, resp_p) =
                 if flip { (seg.dst, seg.dport, seg.src, seg.sport) } else { (seg.src, seg.sport, seg.dst, seg.dport) };
-            let signatures = self.zeek == ZeekVersion::V9 || self.features.extended;
+            let signatures = self.zeek != ZeekVersion::V8 || self.features.extended;
             if !QUIC_PORTS.contains(&resp_p) && !(signatures && dpd_signature(seg.payload)) {
                 return Ok(());
             }

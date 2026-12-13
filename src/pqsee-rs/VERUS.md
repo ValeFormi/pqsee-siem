@@ -78,35 +78,32 @@ caller-side, as before.
 
 ## Comparison with Zeek's PQC handling
 
-PQSee's capture parser is a port of Zeek's analyzers — same log fields,
-same tables, same quirks, selectable as `--zeek 8` or `--zeek 9` — inside
-a standalone Rust binary that also reads Zeek logs directly. Zeek itself
-is infrastructure PQSee builds on, not a competitor parser, and the one
-PQC-specific Zeek package, `zeek-pqc-migration-observatory`, sits on top
-of Zeek's TLS events rather than parsing packets itself. The three differ
-in scope as follows.
+PQSee's capture parser ports Zeek's analyzers — same log fields, same
+tables, same quirks — inside a standalone Rust binary that also reads
+Zeek logs directly. The default output is PQSee's own (`Native`): the
+fresh parser's best reading of the wire. `--zeek 8` and `--zeek 9`
+select Zeek-compatible output instead, for deployments that ingest
+Zeek logs. The parsers differ in scope and blind spots as follows.
 
-| Aspect | Zeek core | zeek-pqc-migration package | PQSee |
-|---|---|---|---|
-| TLS groups | `ec_curves` table in `consts.zeek` names MLKEM512/768/1024 (512–514) and the hybrids SecP256r1MLKEM768 (4587), X25519MLKEM768 (4588), SecP384r1MLKEM1024 (4589), curveSM2MLKEM768 (4590); logged as `ssl.curve` | classifies groups from Zeek's `ssl.log` events into classical / hybrid / PQC | same table ported to `zeek_names.rs` so `--zeek` output matches; catalog also names draft and vendor groups Zeek logs as `unknown-N` |
-| TLS signature algorithms and certificates | `x509.log` fields come from OpenSSL: Zeek 9 on OpenSSL 3.5+ names ML-DSA/SLH-DSA keys and reports `EVP_PKEY_get_bits` (8 bits per public-key byte); Zeek 8 names and measures only rsa/dsa/ecdsa | not covered | same OpenSSL-compatible naming ported (`oid_names.rs`, `x509.rs`), plus size-based identification of unknown and composite signature OIDs in extended mode |
-| SSH key exchange and host keys | `ssh.log` `kex_alg`/`host_key_alg` from the analyzer's capability negotiation; Zeek 9's analyzer knows `mlkem*` exchanges, Zeek 8 does not and logs no host key or authentication outcome for them | not covered | both behaviors reproduced by `--zeek`; extended mode additionally parses the offers and host keys of exchanges Zeek 8 cannot, including ML-KEM |
-| QUIC | the QUIC analyzer decrypts Initial packets (v1, v2, and drafts, each draft's salt) and feeds the TLS analyzer | not covered (TLS over TCP events only) | same Initial decryption from pcap or live capture without running Zeek, through the verified `quicpn`/`quicsalt`/`expandlabel` glue |
-| DNSSEC | `dns.log` carries RRSIG/DNSKEY/DS text inside answers; the signature algorithm is not logged | not covered | parses DNS wire format directly (UDP and TCP) and logs algorithm, private-algorithm names (RFC 4034 appendix A.1.1), and key/signature sizes |
-| Unknown or private identifiers | logged as `unknown-N` or an OpenSSL name; older Zeek writes e.g. `X25519Kyber768Draft00` only where its table knows it | registry-driven classification of known TLS groups only | extended mode judges unlisted code points by protocol, code arc, and measured size — a 1,184-byte key share is ML-KEM-768 whether or not its code point is assigned yet |
-| Offered vs negotiated | `ssl.log` curve is the server's choice; offered groups need the optional `ssl-log-ext` policy script | its purpose: client capability vs negotiated group vs fallback, in `pqc.log`, `pqc-migration.log`, `pqc-tls.log` | live view reports offered and observed algorithms per connection; the packet path logs negotiated fields as Zeek does |
-| Verification | C++/Spicy analyzers, unverified | Zeek script, unverified | framing, body layout, drain scans, and crypto glue proved in Verus (this document); naming tables and log rendering remain unverified ports |
+| Aspect | Zeek 9 | PQSee (Native default) |
+|---|---|---|
+| TLS groups | `ec_curves` table in `consts.zeek` names MLKEM512/768/1024 (512–514) and the hybrids SecP256r1MLKEM768 (4587), X25519MLKEM768 (4588), SecP384r1MLKEM1024 (4589), curveSM2MLKEM768 (4590); logged as `ssl.curve` | same table ported to `zeek_names.rs` so `--zeek 9` output matches; catalog also names draft and vendor groups Zeek logs as `unknown-N` |
+| TLS signature algorithms and certificates | `x509.log` fields come from OpenSSL: Zeek 9 on OpenSSL 3.5+ names ML-DSA/SLH-DSA keys and reports `EVP_PKEY_get_bits` (8 bits per public-key byte); Zeek 8 names and measures only rsa/dsa/ecdsa; Zeek 9 logs no key type or length for ML-KEM keys, and OpenSSL rejects certificates with non-minimal DER encodings | same OpenSSL-compatible naming ported (`oid_names.rs`, `x509.rs`), plus ML-KEM key naming, tolerant DER reading in Native mode, and size-based identification of unknown and composite signature OIDs in extended mode |
+| SSH key exchange and host keys | `ssh.log` `kex_alg`/`host_key_alg` from the analyzer's capability negotiation; Zeek 9.0.2's binpac knows `mlkem*` exchanges but not FrodoKEM (`ssh_unknown_kex_algorithm`), so it logs no host key and infers no authentication outcome for FrodoKEM sessions; Zeek 8 does not know `mlkem*` either | both behaviors reproduced by `--zeek`; Native mode and extended mode additionally parse the offers, host keys and authentication outcome of exchanges Zeek cannot, including ML-KEM and FrodoKEM |
+| QUIC | the QUIC analyzer decrypts Initial packets (v1, v2, and drafts, each draft's salt) and feeds the TLS analyzer | same Initial decryption from pcap or live capture without running Zeek, through the verified `quicpn`/`quicsalt`/`expandlabel` glue |
+| DNSSEC | `dns.log` carries RRSIG/DNSKEY/DS text inside answers; the signature algorithm is not logged | parses DNS wire format directly (UDP and TCP) and logs algorithm, private-algorithm names (RFC 4034 appendix A.1.1), and key/signature sizes |
+| Unknown or private identifiers | logged as `unknown-N` or an OpenSSL name; older Zeek writes e.g. `X25519Kyber768Draft00` only where its table knows it | extended mode judges unlisted code points by protocol, code arc, and measured size — a 1,184-byte key share is ML-KEM-768 whether or not its code point is assigned yet |
+| Offered vs negotiated | `ssl.log` curve is the server's choice; offered groups need the optional `ssl-log-ext` policy script | live view reports offered and observed algorithms per connection; the packet path logs negotiated fields as Zeek does |
+| Verification | C++/Spicy analyzers, unverified | framing, body layout, drain scans, and crypto glue proved in Verus (this document); naming tables and log rendering remain unverified ports |
 
-Two consequences follow. First, PQSee deliberately reproduces Zeek's PQC
-blind spots when `--zeek 8` is selected — an ML-KEM SSH session logging no
-host key is Zeek-compatible output, not a PQSee bug — and removes them
-only in extended mode. Second, the observatory package and PQSee answer
-different questions: the package classifies migration state from Zeek's
-TLS events (hybrid-capable client, negotiated group, classical fallback),
-while PQSee measures algorithm prevalence itself, across TLS, SSH, QUIC,
-certificates, and DNSSEC, including identifiers no table names yet. They
-compose: Zeek plus the package for migration telemetry, PQSee for
-measurement with a verified parser core.
+One consequence follows. PQSee deliberately reproduces Zeek's PQC
+blind spots only when a compatibility flag is selected (`--zeek 8` or
+`--zeek 9`) — an ML-KEM SSH session logging no host key under
+`--zeek 8`, or a FrodoKEM session logging no authentication outcome
+under `--zeek 9`, is Zeek-compatible output, not a PQSee bug. The
+default Native output and extended mode remove those blind spots:
+PQSee measures algorithm prevalence itself, across TLS, SSH, QUIC,
+certificates, and DNSSEC, including identifiers no table names yet.
 
 ## Roadmap: extending the proof
 

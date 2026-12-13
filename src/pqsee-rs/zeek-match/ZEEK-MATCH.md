@@ -3,17 +3,26 @@
 Design for a field-for-field equivalence test: for the same capture file,
 PQSee in capture mode with `--zeek 9` must emit the same `ssl`, `ssh`, and
 `x509` records as Zeek 9.0.x, modulo an explicit, minimal register of
-known differences. The test pins PQSee's Zeek-compatibility port — the
-behavior the verified parsers now underpin — the same way
-`data/zeek-logs/zeek-9.0.2/` pins two captures by hand today. It is the
-acceptance test for the parser side of the Verus work in `../VERUS.md`:
-the verified decoders feed naming and logging code that only this test
-checks against the reference implementation.
+known differences. This test pins only the compatibility personality:
+PQSee's default output (no `--zeek` flag) is its own fresh reading of
+the wire, which deliberately sees more than Zeek 9 in a few places —
+ML-KEM certificate key names, certificates OpenSSL rejects, SSH
+authentication outcomes for key exchanges Zeek's binpac does not know.
+`--zeek 9` reproduces those blind spots; this harness always passes
+`--zeek 9` explicitly. The test pins the Zeek-compatibility port the
+same way `data/zeek-logs/zeek-9.0.2/` pins two captures by hand today,
+and it is the acceptance test for the parser side of the Verus work in
+`../VERUS.md`: the verified decoders feed naming and logging code that
+only this test checks against the reference implementation.
 
 Status: implemented as `run.sh` + `compare.py` + `known-differences.json`
-in this directory. Smoke tier passes 12/12 in both profiles against
-Zeek 9.0.2 (OpenSSL 4.1.1) as of 2026-12-13, with exactly the register
-entries above used.
+in this directory. As of 2026-12-13, against Zeek 9.0.2 (OpenSSL 4.1.1):
+smoke tier 12/12 in both profiles, full tier 391/391 in the default
+profile, and the custom tier over the TLS/SSH/QUIC subset of the Zeek 9
+repo's own test traces (`testing/btest/traces`, 130 captures) 130/130 —
+each with zero unregistered diffs and zero stale entries. The custom
+tier is where DTLS, SOCKS-tunnelled TLS and nonstandard-port STARTTLS
+divergences are registered with evidence.
 
 ## Scope
 
@@ -126,7 +135,15 @@ through `known-differences.json`, whose entries are typed:
   stated condition (currently: STARTTLS `ssl` records in the default
   profile, keyed by the destination-port table `tcp.rs` uses for
   upgrades, since PQSee parses STARTTLS only under `--extended` while
-  Zeek logs it by default).
+  Zeek logs it by default; DTLS and SOCKS-tunnelled TLS in the custom
+  tier). Conditions are `resp_p_in`, `field_in`, `field_prefix`,
+  `field_absent`, and `any_of` combinations of those. When an `ssl`
+  record is suppressed this way, the `x509` records in its certificate
+  chain inherit the same entry (the cert cascade): `x509.log` carries
+  no connection fields to key a condition on, but the `ssl` record
+  names the chain fingerprints. Entries may also be scoped by
+  `tiers`, so custom-tier-only divergences (Zeek repo traces) do not
+  go stale in the smoke/full tiers.
 
 Seeded register (each entry carries its evidence; see the JSON):
 
@@ -136,6 +153,9 @@ Seeded register (each entry carries its evidence; see the JSON):
 | KD-starttls-default | ssl, dst port in STARTTLS table, default profile | `real-handshakes.pcap`: Zeek logs 2 STARTTLS records (2525, 1110) PQSee default omits, `--extended` logs identically |
 | KD-starttls-extended-greeting | ssl records only PQSee logs, `pqsee.starttls` set, extended profile | greeting-detected upgrades on nonstandard ports (IMAP 1143, FTP 2121 in `real-handshakes.pcap`) fire in PQSee extended mode but not in Zeek's STARTTLS analyzers |
 | KD-pqsee-fields | `pqsee.*`, extended profile | by design; appearance in default profile fails |
+| KD-dtls | ssl records with `version` prefix `DTLS`, plus version-less DTLS 1.3 records on port 11111; custom tier | Zeek logs DTLS ssl/x509 records; PQSee's fresh parser scope is TLS over TCP plus QUIC — DTLS over UDP not yet parsed (Zeek traces `tls/dtls*.pcap`, `tls/webrtc-stun.pcap`) |
+| KD-socks-tunnel | ssl records to port 1080 with `TLS*` version; custom tier, default profile | Zeek logs TLS inside SOCKS5 CONNECT because its SOCKS analyzer forwards the stream; PQSee does not unwrap SOCKS (`socks-with-ssl.pcap`) |
+| KD-starttls-nonstandard-port | ssl records to port 15432; custom tier, default profile | PostgreSQL SSLRequest on 15432: Zeek upgrades on any port, PQSee's default STARTTLS table lists 5432 only (`postgresql/psql-aws-ssl-require-15432.pcap`) |
 
 Register hygiene is part of the tier verdict: an entry applicable to
 the profile that suppressed nothing anywhere in the tier is **stale**

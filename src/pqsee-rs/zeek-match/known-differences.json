@@ -77,6 +77,75 @@
         }
       },
       "reason": "Extended mode upgrades TLS after a plaintext greeting on any port (tcp.rs upgrade_protocol), e.g. IMAP on 1143 and FTP on 2121 in real/real-handshakes.pcap; Zeek's STARTTLS analyzers do not fire there, so Zeek logs no ssl record. On standard STARTTLS ports both sides log and records compare normally."
+    },
+    {
+      "id": "KD-dtls",
+      "kind": "missing_record",
+      "log": "ssl",
+      "side": "pqsee",
+      "tiers": [
+        "custom"
+      ],
+      "when": {
+        "any_of": [
+          {
+            "field_prefix": {
+              "field": "version",
+              "prefix": "DTLS"
+            }
+          },
+          {
+            "field_absent": [
+              "version",
+              "cipher"
+            ],
+            "resp_p_in": [
+              11111
+            ]
+          }
+        ]
+      },
+      "reason": "Zeek's DTLS analyzer logs DTLSv10/DTLSv12/DTLSv13 ssl records (and, for DTLS 1.3 with connection IDs, version-less ClientHello-only records on test port 11111). PQSee's fresh parser covers TLS over TCP and QUIC; DTLS over UDP is out of its current scope, so those records — and their x509 records via the cert cascade — are absent. Evidence 2026-12-13, Zeek 9.0.2 over Zeek repo traces tls/dtls1_0.pcap (4433), tls/dtls1_2.pcap (4400), tls/dtls13-cid.pcap (11111), tls/dtls13-wolfssl.pcap (11111), tls/dtls-overlapping-inconsistent-fragments.pcap and tls/dtls-sequence-number-jumps.pcap (4433): every ssl record Zeek logs is DTLS, PQSee logs none."
+    },
+    {
+      "id": "KD-socks-tunnel",
+      "kind": "missing_record",
+      "log": "ssl",
+      "side": "pqsee",
+      "profiles": [
+        "default"
+      ],
+      "tiers": [
+        "custom"
+      ],
+      "when": {
+        "resp_p_in": [
+          1080
+        ],
+        "field_prefix": {
+          "field": "version",
+          "prefix": "TLS"
+        }
+      },
+      "reason": "Zeek logs the TLS session tunneled inside a SOCKS5 CONNECT (socks-with-ssl.pcap: TLSv10 to resp port 1080) because its SOCKS analyzer forwards the tunneled stream to the SSL analyzer. PQSee does not unwrap SOCKS, so neither the ssl record nor its x509 records (cert cascade) appear in the default profile. Evidence 2026-12-13, Zeek 9.0.2 over Zeek repo trace socks-with-ssl.pcap."
+    },
+    {
+      "id": "KD-starttls-nonstandard-port",
+      "kind": "missing_record",
+      "log": "ssl",
+      "side": "pqsee",
+      "profiles": [
+        "default"
+      ],
+      "tiers": [
+        "custom"
+      ],
+      "when": {
+        "resp_p_in": [
+          15432
+        ]
+      },
+      "reason": "PostgreSQL SSLRequest STARTTLS on nonstandard port 15432 (Zeek repo trace postgresql/psql-aws-ssl-require-15432.pcap): Zeek's PostgreSQL analyzer upgrades on any port and logs ssl + x509 (cascade), while PQSee's default STARTTLS port table lists 5432 only (extended greeting detection logs it on any port). Evidence 2026-12-13, Zeek 9.0.2. Same shape as KD-starttls-default, kept separate because 15432 is not in tcp.rs's upgrade table."
     }
   ]
 }
