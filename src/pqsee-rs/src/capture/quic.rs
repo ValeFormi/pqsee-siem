@@ -22,32 +22,10 @@ const SAMPLE_LEN: usize = 16;
 
 pub(super) const VERSION_2: u32 = 0x6b33_43cf;
 
-const SALT_V1: [u8; 20] = [
-    0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17, 0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a,
-];
-const SALT_V2: [u8; 20] = [
-    0x0d, 0xed, 0xe3, 0xde, 0xf7, 0x00, 0xa6, 0xdb, 0x81, 0x93, 0x81, 0xbe, 0x6e, 0x26, 0x9d, 0xcb, 0xf9, 0xbd, 0x2e, 0xd9,
-];
-const SALT_DRAFT22: [u8; 20] = [
-    0x7f, 0xbc, 0xdb, 0x0e, 0x7c, 0x66, 0xbb, 0xe9, 0x19, 0x3a, 0x96, 0xcd, 0x21, 0x51, 0x9e, 0xbd, 0x7a, 0x02, 0x64, 0x4a,
-];
-const SALT_DRAFT23: [u8; 20] = [
-    0xc3, 0xee, 0xf7, 0x12, 0xc7, 0x2e, 0xbb, 0x5a, 0x11, 0xa7, 0xd2, 0x43, 0x2b, 0xb4, 0x63, 0x65, 0xbe, 0xf9, 0xf5, 0x02,
-];
-const SALT_DRAFT29: [u8; 20] = [
-    0xaf, 0xbf, 0xec, 0x28, 0x99, 0x93, 0xd2, 0x4c, 0x9e, 0x97, 0x86, 0xf1, 0x9c, 0x61, 0x11, 0xe0, 0x43, 0x90, 0xa8, 0x99,
-];
-
-/// The salt and whether the version uses v2's labels (RFC 9369 §3.3.2).
-fn version_params(version: u32) -> Option<(&'static [u8; 20], bool)> {
-    Some(match version {
-        VERSION_2 => (&SALT_V2, true),
-        0xff00_0016 | 0xface_b001 => (&SALT_DRAFT22, false),
-        0xff00_0017..=0xff00_001c | 0xface_b002..=0xface_b013 => (&SALT_DRAFT23, false),
-        0xff00_001d..=0xff00_0020 => (&SALT_DRAFT29, false),
-        0x0000_0001 | 0xff00_0021..=0xff00_0022 => (&SALT_V1, false),
-        _ => return None,
-    })
+/// The salt and whether the version uses v2's labels (RFC 9369 §3.3.2),
+/// selected by the verified `quicsalt` module.
+fn version_params(version: u32) -> Option<([u8; 20], bool)> {
+    super::quicsalt::salt_for(version)
 }
 
 /// Initial keys of both directions, derived from one DCID (RFC 9001 §5.2).
@@ -61,7 +39,7 @@ pub(super) struct InitialKeys {
 impl InitialKeys {
     pub fn derive(version: u32, dcid: &[u8]) -> Option<Self> {
         let (salt, v2) = version_params(version)?;
-        let (_, initial) = Hkdf::<Sha256>::extract(Some(salt), dcid);
+        let (_, initial) = Hkdf::<Sha256>::extract(Some(&salt[..]), dcid);
         Some(Self {
             version,
             dcid: dcid.to_vec(),
@@ -97,18 +75,15 @@ impl Keys {
         let mut mask = aes::Block::from(sample);
         Aes128::new(&self.hp.into()).encrypt_block(&mut mask);
 
-        let pn_len = usize::from((pkt.first()? ^ mask[0]) & 0x03) + 1;
+        let pn_len = super::quicpn::pn_length(*pkt.first()?, mask[0]);
         let mut header = pkt.get(..pn_offset + pn_len)?.to_vec();
         *header.first_mut()? ^= mask[0] & 0x0f;
-        let mut pn: u64 = 0;
-        for (b, m) in header.get_mut(pn_offset..)?.iter_mut().zip(&mask[1..]) {
+        let pn = super::quicpn::unmask_pn(&header[pn_offset..], &mask[1..])?;
+        // Restore the unprotected packet number in the header AEAD uses.
+        for (b, m) in header[pn_offset..].iter_mut().zip(&mask[1..]) {
             *b ^= m;
-            pn = pn << 8 | u64::from(*b);
         }
-        let mut nonce = self.iv;
-        for (n, p) in nonce[4..].iter_mut().zip(pn.to_be_bytes()) {
-            *n ^= p;
-        }
+        let nonce = super::quicpn::nonce(&self.iv, pn);
         let body = pkt.get(pn_offset + pn_len..)?;
         let (ciphertext, tag) = body.split_at_checked(body.len().checked_sub(TAG_LEN)?)?;
         let tag: [u8; TAG_LEN] = tag.try_into().ok()?;
@@ -120,12 +95,7 @@ impl Keys {
 
 /// HKDF-Expand-Label with an empty context (RFC 8446 §7.1).
 fn expand_label<const N: usize>(prk: &Hkdf<Sha256>, label: &[u8]) -> Option<[u8; N]> {
-    let mut info = Vec::with_capacity(10 + label.len());
-    info.extend_from_slice(&u16::try_from(N).ok()?.to_be_bytes());
-    info.push(u8::try_from(6 + label.len()).ok()?);
-    info.extend_from_slice(b"tls13 ");
-    info.extend_from_slice(label);
-    info.push(0);
+    let info = super::expandlabel::info(label, u16::try_from(N).ok()?)?;
     let mut out = [0; N];
     prk.expand(&info, &mut out).ok()?;
     Some(out)

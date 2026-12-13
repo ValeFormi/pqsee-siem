@@ -54,9 +54,71 @@ pub fn first_message(bytes: &[u8]) -> Option<(u8, usize)> {
     Some((bytes[0], end))
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Offset just past the last complete message in `bytes`, continuing
+    /// from `at`: a partial header or body stops the scan, and the rest
+    /// is left for the next buffer.
+    pub open spec fn scan_from(bytes: Seq<u8>, at: int) -> int
+        recommends at >= 0 && at <= bytes.len()
+        decreases bytes.len() - at,
+    {
+        if at + 4 > bytes.len() {
+            at
+        } else {
+            let end: int = at + frame_size(bytes.subrange(at, bytes.len() as int));
+            if end > bytes.len() {
+                at
+            } else {
+                scan_from(bytes, end)
+            }
+        }
+    }
+
+    /// The number of leading bytes of `bytes` that form whole handshake
+    /// messages: the drain point for a buffered stream whose callers have
+    /// processed each whole message in order.
+    pub fn consumed(bytes: &[u8]) -> (ret: usize)
+        ensures ret as int == scan_from(bytes@, 0) && ret <= bytes.len(),
+    {
+        let mut at = 0usize;
+        while bytes.len() - at >= 4
+            invariant at <= bytes.len() && scan_from(bytes@, at as int) == scan_from(bytes@, 0),
+            decreases bytes.len() - at,
+        {
+            let size = 4 + bytes[at + 1] as usize * 65536
+                + bytes[at + 2] as usize * 256 + bytes[at + 3] as usize;
+            assert(size as int == frame_size(bytes@.subrange(at as int, bytes.len() as int)));
+            if size > bytes.len() - at {
+                assert(scan_from(bytes@, at as int) == at as int);
+                return at;
+            }
+            at += size;
+        }
+        assert(scan_from(bytes@, at as int) == at as int);
+        at
+    }
+}
+
+#[cfg(not(verus_keep_ghost))]
+pub fn consumed(bytes: &[u8]) -> usize {
+    let mut at = 0usize;
+    while bytes.len() - at >= 4 {
+        let size = 4
+            + bytes[at + 1] as usize * 65536
+            + bytes[at + 2] as usize * 256
+            + bytes[at + 3] as usize;
+        if size > bytes.len() - at {
+            return at;
+        }
+        at += size;
+    }
+    at
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{declared_size, first_message};
+    use super::{consumed, declared_size, first_message};
 
     #[test]
     fn header_does_not_require_the_body() {
@@ -84,5 +146,23 @@ mod tests {
         bytes.pop();
         assert_eq!(first_message(&bytes), None);
         assert_eq!(first_message(&[1, 255, 255, 255]), None);
+    }
+
+    #[test]
+    fn consumed_counts_whole_messages() {
+        let bytes = [1, 0, 0, 2, 0xaa, 0xbb, 14, 0, 0, 0, 1, 0, 0, 5, 9];
+        assert_eq!(consumed(&bytes), 10);
+        assert_eq!(consumed(&bytes[..6]), 6);
+        assert_eq!(consumed(&bytes[..5]), 0);
+        assert_eq!(consumed(&[]), 0);
+        assert_eq!(consumed(&bytes[6..10]), 4);
+        // Every prefix drains at a message boundary or zero.
+        for split in 0..=bytes.len() {
+            let drained = consumed(&bytes[..split]);
+            assert!(
+                drained == 0 || drained == 6 || drained == 10,
+                "split {split}"
+            );
+        }
     }
 }

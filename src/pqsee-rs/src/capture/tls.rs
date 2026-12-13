@@ -901,6 +901,8 @@ impl Tls {
     fn handshake_data(&mut self, ctx: &mut Ctx, is_orig: bool, data: &[u8]) -> io::Result<()> {
         let side = usize::from(is_orig);
         self.handshake[side].extend_from_slice(data);
+        // Verified drain point: the whole messages this call will process.
+        let whole = super::handshake::consumed(&self.handshake[side]);
         let mut at = 0;
         loop {
             let buffer = &self.handshake[side][at..];
@@ -929,7 +931,7 @@ impl Tls {
         if self.stopped {
             self.handshake[side] = Vec::new();
         } else {
-            self.handshake[side].drain(..at);
+            self.handshake[side].drain(..whole);
         }
         Ok(())
     }
@@ -1022,20 +1024,15 @@ impl Tls {
 
     fn client_hello(&mut self, ctx: &mut Ctx, is_orig: bool, c: &mut Cursor) -> Result<(), HandshakeError> {
         self.check_flipped(ctx, true, is_orig);
-        let version = c.u16()?;
-        c.u32()?;
-        c.take(28)?;
-        let session_len = c.u8()?;
-        let session_id = c.take(usize::from(session_len))?;
-        if matches!(version, DTLSV10 | DTLSV12) {
-            let n = c.u8()?;
-            c.take(usize::from(n))?;
-        }
-        let cipher_len = c.u16()?;
-        let ciphers = c.take(usize::from(cipher_len) / 2 * 2)?;
-        let methods = c.u8()?;
-        let methods = c.take(usize::from(methods))?;
-        self.extensions(ctx, is_orig, 1, c)?;
+        let body = c.data;
+        let Some((version, ss, se, cs, ce, ms, me, rest)) = super::tlsbody::client_hello_prefix(body) else {
+            return Err(Malformed.into());
+        };
+        let session_id = &body[ss..se];
+        let ciphers = &body[cs..ce];
+        let methods = &body[ms..me];
+        let mut rest_cursor = Cursor::new(&body[rest..]);
+        self.extensions(ctx, is_orig, 1, &mut rest_cursor)?;
         if version_ok(version) {
             self.confirmation(ctx);
         } else {
@@ -1053,21 +1050,14 @@ impl Tls {
 
     fn server_hello(&mut self, ctx: &mut Ctx, is_orig: bool, c: &mut Cursor) -> Result<(), HandshakeError> {
         self.check_flipped(ctx, false, is_orig);
-        let (v0, v1) = (c.u8()?, c.u8()?);
-        let version = u16::from_be_bytes([v0, v1]);
-        let (random, session_id, cipher);
-        if v0 == 0x7F || version == TLSV13 {
-            random = c.take(32)?;
-            session_id = &[][..];
-            cipher = c.u16()?;
-        } else {
-            random = c.take(32)?;
-            let n = c.u8()?;
-            session_id = c.take(usize::from(n))?;
-            cipher = c.u16()?;
-            c.u8()?;
-        }
-        self.extensions(ctx, is_orig, 2, c)?;
+        let body = c.data;
+        let Some((version, ss, se, cipher, rest)) = super::tlsbody::server_hello_prefix(body) else {
+            return Err(Malformed.into());
+        };
+        let random = &body[2..34];
+        let session_id = &body[ss..se];
+        let mut rest_cursor = Cursor::new(&body[rest..]);
+        self.extensions(ctx, is_orig, 2, &mut rest_cursor)?;
         self.chosen_cipher = u32::from(cipher);
         if !version_ok(version) {
             self.violation(ctx, true)?;
@@ -1087,9 +1077,11 @@ impl Tls {
             Cursor::new(c.rest())
         };
         while !list.is_empty() {
-            let code = list.u16()?;
-            let len = list.u16()?;
-            let data = list.take(usize::from(len))?;
+            let Some((code, data_start, after)) = super::tlsbody::next_extension(list.data) else {
+                return Err(Malformed.into());
+            };
+            let full = list.take(after)?;
+            let data = &full[data_start..];
             self.extension(ctx, is_orig, msg_type, code, data)?;
             let is_client = is_orig ^ self.flipped;
             self.extension_event(ctx, is_client, code, data);
@@ -1325,8 +1317,11 @@ impl Tls {
             if self.zeek == ZeekVersion::V9 && self.certificates_seen >= MAX_CERTIFICATES {
                 break;
             }
-            let n = list.u24()?;
-            certificates.push(list.take(n as usize)?.to_vec());
+            let Some((_, after)) = super::tlsbody::next_certificate(list.data) else {
+                return Err(Malformed.into());
+            };
+            let full = list.take(after)?;
+            certificates.push(full[3..].to_vec());
             if self.zeek == ZeekVersion::V9 {
                 self.certificates_seen += 1;
                 if self.certificates_seen >= MAX_CERTIFICATES {

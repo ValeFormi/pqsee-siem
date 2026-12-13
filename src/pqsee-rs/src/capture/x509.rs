@@ -37,13 +37,18 @@ fn tlv(input: &[u8]) -> Option<(Tlv<'_>, &[u8])> {
     Some((Tlv { tag, raw, body: &raw[body_start..] }, &input[total..]))
 }
 
-/// The elements of a constructed value.
-fn children(mut body: &[u8]) -> impl Iterator<Item = Tlv<'_>> {
-    std::iter::from_fn(move || {
-        let (item, rest) = tlv(body)?;
-        body = rest;
-        Some(item)
-    })
+/// The elements of a constructed value: the complete prefix elements,
+/// counted by the verified `der` walker and decoded one by one.
+fn children(body: &[u8]) -> impl Iterator<Item = Tlv<'_>> {
+    let (count, _) = super::der::walk_children(body);
+    let mut items = Vec::new();
+    let mut rest = body;
+    for _ in 0..count {
+        let Some((item, next)) = tlv(rest) else { break };
+        items.push(item);
+        rest = next;
+    }
+    items.into_iter()
 }
 
 /// Dotted text of an OBJECT IDENTIFIER body.

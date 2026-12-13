@@ -192,7 +192,8 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
     let mut at = 12;
     let mut query = None;
     for _ in 0..counts[0] {
-        let (text, next) = name(message, at)?;
+        let next = super::dnsname::name_after(message, at)?;
+        let (text, _) = name(message, at)?;
         let qtype = be16(message, next)?;
         be16(message, next + 2)?;
         query.get_or_insert((text, qtype));
@@ -203,11 +204,11 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
     let total = (counts[1] + counts[2] + counts[3]).min(MAX_RECORDS);
     for _ in 0..total {
         // A cut-off message keeps the records before the cut.
-        let Some((owner, next)) = name(message, at) else { break };
-        let (Some(rrtype), Some(length)) = (be16(message, next), be16(message, next + 8)) else { break };
-        let start = next + 10;
-        let Some(rdata) = message.get(start..start + usize::from(length)) else { break };
-        at = start + usize::from(length);
+        let Some((owner, _)) = name(message, at) else { break };
+        let Some(next) = super::dnsname::name_after(message, at) else { break };
+        let Some((rrtype, _, start, after)) = super::dnsname::rr_at(message, next) else { break };
+        let rdata = &message[start..after];
+        at = after;
         let (group, bytes): (Group, usize) = match rrtype {
             TYPE_DNSKEY | TYPE_CDNSKEY if rdata.len() >= 4 => {
                 let (private, bytes) = without_name(rdata[3], &rdata[4..]);
@@ -314,6 +315,8 @@ impl Analyzer for DnsTcp {
         }
         let buffer = &mut self.buffers[usize::from(is_orig)];
         buffer.extend_from_slice(data);
+        // Verified drain point: the whole messages this call will process.
+        let consumed = super::dnsheader::scan_tcp(buffer).0;
         let mut at = 0;
         while let Some(length) = super::dnsheader::tcp_length(&buffer[at..]) {
             // Shorter than a header: this stream is not DNS.
@@ -332,7 +335,7 @@ impl Analyzer for DnsTcp {
         if self.stopped {
             self.buffers = [Vec::new(), Vec::new()];
         } else {
-            self.buffers[usize::from(is_orig)].drain(..at);
+            self.buffers[usize::from(is_orig)].drain(..consumed);
         }
         Ok(())
     }

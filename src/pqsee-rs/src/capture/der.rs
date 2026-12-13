@@ -133,9 +133,168 @@ pub fn header(bytes: &[u8]) -> Option<(u8, usize, u64)> {
     }
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Total size of the element at `at`, or -1 when the header or body
+    /// is not complete there, by the same rules as `complete`.
+    pub open spec fn step_total(bytes: Seq<u8>, at: int) -> int
+        recommends at >= 0
+    {
+        if at + 1 >= bytes.len() || bytes[at] & 0x1f == 0x1f {
+            -1
+        } else if bytes[at + 1] < 0x80 {
+            let total: int = 2 + bytes[at + 1] as int;
+            if at + total <= bytes.len() { total } else { -1 }
+        } else if bytes[at + 1] & 0x7f == 1 {
+            if at + 3 > bytes.len() { -1 }
+            else {
+                let total: int = 3 + bytes[at + 2] as int;
+                if at + total <= bytes.len() { total } else { -1 }
+            }
+        } else if bytes[at + 1] & 0x7f == 2 {
+            if at + 4 > bytes.len() { -1 }
+            else {
+                let total: int = 4 + bytes[at + 2] as int * 256 + bytes[at + 3] as int;
+                if at + total <= bytes.len() { total } else { -1 }
+            }
+        } else if bytes[at + 1] & 0x7f == 3 {
+            if at + 5 > bytes.len() { -1 }
+            else {
+                let total: int = 5 + bytes[at + 2] as int * 65536 + bytes[at + 3] as int * 256 + bytes[at + 4] as int;
+                if at + total <= bytes.len() { total } else { -1 }
+            }
+        } else if bytes[at + 1] & 0x7f == 4 {
+            if at + 6 > bytes.len() { -1 }
+            else {
+                let total: int = 6 + bytes[at + 2] as int * 16777216 + bytes[at + 3] as int * 65536
+                    + bytes[at + 4] as int * 256 + bytes[at + 5] as int;
+                if at + total <= bytes.len() { total } else { -1 }
+            }
+        } else {
+            -1
+        }
+    }
+
+    /// Consecutive complete elements from `at`: how many there are, and
+    /// whether they end exactly at the end of `bytes`.
+    pub open spec fn walk_from(bytes: Seq<u8>, at: int) -> (int, bool)
+        recommends at >= 0 && at <= bytes.len()
+        decreases bytes.len() - at,
+    {
+        if at >= bytes.len() {
+            (0, at == bytes.len())
+        } else {
+            let total: int = step_total(bytes, at);
+            if total < 0 {
+                (0, false)
+            } else {
+                let (count, exact) = walk_from(bytes, at + total);
+                (count + 1, exact)
+            }
+        }
+    }
+
+    /// Count the consecutive complete DER elements at the front of
+    /// `bytes`, and whether they consume it exactly. A malformed or
+    /// truncated element ends the count before it, which is where the
+    /// lazy `children()` iterator in `x509.rs` stops.
+    pub fn walk_children(bytes: &[u8]) -> (ret: (usize, bool))
+        ensures ret.0 as int == walk_from(bytes@, 0).0
+            && ret.1 == walk_from(bytes@, 0).1
+            && ret.0 <= bytes.len(),
+    {
+        let mut at = 0usize;
+        let mut count = 0usize;
+        loop
+            invariant at <= bytes.len()
+                && count <= at
+                && count as int + walk_from(bytes@, at as int).0 == walk_from(bytes@, 0).0
+                && walk_from(bytes@, at as int).1 == walk_from(bytes@, 0).1,
+            decreases bytes.len() - at,
+        {
+            if at >= bytes.len() {
+                assert(walk_from(bytes@, at as int) == (0, at as int == bytes.len() as int));
+                return (count, at == bytes.len());
+            }
+            let tag = bytes[at];
+            if tag & 0x1f == 0x1f || bytes.len() - at < 2 {
+                assert(walk_from(bytes@, at as int) == (0, false));
+                return (count, false);
+            }
+            let first = bytes[at + 1];
+            let total: u64 = if first < 0x80 {
+                2 + u64::from(first)
+            } else {
+                match first & 0x7f {
+                    1 => {
+                        if bytes.len() - at < 3 {
+                            assert(walk_from(bytes@, at as int) == (0, false));
+                            return (count, false);
+                        }
+                        3 + u64::from(bytes[at + 2])
+                    }
+                    2 => {
+                        if bytes.len() - at < 4 {
+                            assert(walk_from(bytes@, at as int) == (0, false));
+                            return (count, false);
+                        }
+                        4 + u64::from(bytes[at + 2]) * 256 + u64::from(bytes[at + 3])
+                    }
+                    3 => {
+                        if bytes.len() - at < 5 {
+                            assert(walk_from(bytes@, at as int) == (0, false));
+                            return (count, false);
+                        }
+                        5 + u64::from(bytes[at + 2]) * 65536
+                            + u64::from(bytes[at + 3]) * 256 + u64::from(bytes[at + 4])
+                    }
+                    4 => {
+                        if bytes.len() - at < 6 {
+                            assert(walk_from(bytes@, at as int) == (0, false));
+                            return (count, false);
+                        }
+                        6 + u64::from(bytes[at + 2]) * 16777216
+                            + u64::from(bytes[at + 3]) * 65536
+                            + u64::from(bytes[at + 4]) * 256 + u64::from(bytes[at + 5])
+                    }
+                    _ => {
+                        assert(walk_from(bytes@, at as int) == (0, false));
+                        return (count, false);
+                    }
+                }
+            };
+            if total > (bytes.len() - at) as u64 {
+                assert(walk_from(bytes@, at as int) == (0, false));
+                return (count, false);
+            }
+            assert(walk_from(bytes@, at as int).0 == walk_from(bytes@, at as int + total as int).0 + 1
+                && walk_from(bytes@, at as int).1 == walk_from(bytes@, at as int + total as int).1);
+            at += total as usize;
+            count += 1;
+        }
+    }
+}
+
+#[cfg(not(verus_keep_ghost))]
+pub fn walk_children(bytes: &[u8]) -> (usize, bool) {
+    let mut at = 0usize;
+    let mut count = 0usize;
+    loop {
+        if at >= bytes.len() {
+            return (count, at == bytes.len());
+        }
+        let (_, _, total) = match header(&bytes[at..]) {
+            Some(triple) => triple,
+            None => return (count, false),
+        };
+        at += total as usize;
+        count += 1;
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::header;
+    use super::{header, walk_children};
 
     #[test]
     fn short_form() {
@@ -185,5 +344,25 @@ mod tests {
     #[test]
     fn maximal_declared_length_is_none_not_a_wrapped_total() {
         assert_eq!(header(&[0x30, 0x84, 0xff, 0xff, 0xff, 0xff]), None);
+    }
+
+    #[test]
+    fn walk_counts_elements_and_exactness() {
+        // Two INTEGERs.
+        let body = [0x02, 0x01, 0x05, 0x02, 0x02, 0x01, 0x00];
+        assert_eq!(walk_children(&body), (2, true));
+        // Trailing byte is not an element.
+        let mut body = body.to_vec();
+        body.push(0x02);
+        assert_eq!(walk_children(&body), (2, false));
+        // A truncated second element stops the count before it.
+        assert_eq!(walk_children(&body[..5]), (1, false));
+        assert_eq!(walk_children(&[]), (0, true));
+        assert_eq!(walk_children(&[0x02]), (0, false));
+        // Long-form lengths.
+        let mut body = vec![0x30, 0x81, 0x03, 1, 2, 3];
+        assert_eq!(walk_children(&body), (1, true));
+        body.push(0x1f);
+        assert_eq!(walk_children(&body), (1, false));
     }
 }

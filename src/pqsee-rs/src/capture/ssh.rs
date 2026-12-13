@@ -153,11 +153,23 @@ fn name_list(zeek: ZeekVersion, list: &[u8]) -> Vec<Vec<u8>> {
     if list.is_empty() {
         return Vec::new();
     }
-    let names = list.split(|b| *b == b',').map(<[u8]>::to_vec);
-    match zeek {
-        ZeekVersion::V9 => names.take(MAX_KEXINIT_ALGORITHMS).collect(),
-        ZeekVersion::V8 => names.filter(|n| !n.is_empty()).collect(),
+    let mut names = Vec::new();
+    let mut rest = list;
+    loop {
+        let (end, next) = super::kexinit::next_name(rest);
+        let name = &rest[..end];
+        if zeek == ZeekVersion::V9 || !name.is_empty() {
+            names.push(name.to_vec());
+        }
+        if zeek == ZeekVersion::V9 && names.len() >= MAX_KEXINIT_ALGORITHMS {
+            break;
+        }
+        match next {
+            Some(at) => rest = &rest[at..],
+            None => break,
+        }
     }
+    names
 }
 
 /// find_alg in main.zeek.
@@ -620,16 +632,14 @@ impl Ssh {
         let mut p = Cursor { data: payload };
         match self.state[side] {
             State::KexInit => {
-                p.take(16)?;
-                let kex = p.string()?;
-                let host_key = p.string()?;
-                let enc = [p.string()?, p.string()?];
-                let mac = [p.string()?, p.string()?];
-                let comp = [p.string()?, p.string()?];
-                p.string()?;
-                p.string()?;
-                p.u8()?;
-                p.u32()?;
+                let Some((kex_r, host_r, e0, e1, m0, m1, c0, c1)) = super::kexinit::kexinit_ranges(payload) else {
+                    return Err(Malformed);
+                };
+                let kex = &payload[kex_r.0..kex_r.1];
+                let host_key = &payload[host_r.0..host_r.1];
+                let enc = [&payload[e0.0..e0.1], &payload[e1.0..e1.1]];
+                let mac = [&payload[m0.0..m0.1], &payload[m1.0..m1.1]];
+                let comp = [&payload[c0.0..c0.1], &payload[c1.0..c1.1]];
                 self.update_kex(kex, is_orig);
                 if ctx.sink.live_view() {
                     // The first name is the algorithm that the sender prefers.

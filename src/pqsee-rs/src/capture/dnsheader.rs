@@ -65,9 +65,81 @@ pub fn tcp_length(bytes: &[u8]) -> Option<usize> {
     Some(bytes[0] as usize * 256 + bytes[1] as usize)
 }
 
+#[cfg(verus_keep_ghost)]
+verus! {
+    /// Drain scan of a DNS-over-TCP buffer (RFC 1035 §4.2.2) from `at`:
+    /// whole length-prefixed messages are consumed; a message shorter
+    /// than a header reports `stop`, an incomplete tail reports neither.
+    pub open spec fn tcp_scan_from(bytes: Seq<u8>, at: int) -> (int, bool)
+        recommends at >= 0 && at <= bytes.len()
+        decreases bytes.len() - at,
+    {
+        if at + 2 > bytes.len() {
+            (at, false)
+        } else {
+            let length: int = bytes[at] as int * 256 + bytes[at + 1] as int;
+            if length < 12 {
+                (at, true)
+            } else if at + 2 + length > bytes.len() {
+                (at, false)
+            } else {
+                tcp_scan_from(bytes, at + 2 + length)
+            }
+        }
+    }
+
+    /// The leading whole messages of a DNS-over-TCP buffer and whether a
+    /// too-short message stops the stream: the drain point for `dns.rs`.
+    pub fn scan_tcp(bytes: &[u8]) -> (ret: (usize, bool))
+        ensures ret.0 as int == tcp_scan_from(bytes@, 0).0
+            && ret.1 == tcp_scan_from(bytes@, 0).1
+            && ret.0 <= bytes.len(),
+    {
+        let mut at = 0usize;
+        loop
+            invariant at <= bytes.len()
+                && tcp_scan_from(bytes@, at as int) == tcp_scan_from(bytes@, 0),
+            decreases bytes.len() - at,
+        {
+            if bytes.len() - at < 2 {
+                assert(tcp_scan_from(bytes@, at as int) == (at as int, false));
+                return (at, false);
+            }
+            let length = bytes[at] as usize * 256 + bytes[at + 1] as usize;
+            if length < 12 {
+                assert(tcp_scan_from(bytes@, at as int) == (at as int, true));
+                return (at, true);
+            }
+            if length > bytes.len() - at - 2 {
+                assert(tcp_scan_from(bytes@, at as int) == (at as int, false));
+                return (at, false);
+            }
+            at += 2 + length;
+        }
+    }
+}
+
+#[cfg(not(verus_keep_ghost))]
+pub fn scan_tcp(bytes: &[u8]) -> (usize, bool) {
+    let mut at = 0usize;
+    loop {
+        if bytes.len() - at < 2 {
+            return (at, false);
+        }
+        let length = bytes[at] as usize * 256 + bytes[at + 1] as usize;
+        if length < 12 {
+            return (at, true);
+        }
+        if length > bytes.len() - at - 2 {
+            return (at, false);
+        }
+        at += 2 + length;
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{header, rcode, tcp_length};
+    use super::{header, rcode, scan_tcp, tcp_length};
 
     /// A response header: QR and RD set, RCODE 0; one question, two
     /// answers, no authority or additional records (RFC 1035 §4.1.1).
@@ -97,5 +169,24 @@ mod tests {
         assert_eq!(tcp_length(&[0x00, 0x0c]), Some(12));
         assert_eq!(tcp_length(&[0x01]), None);
         assert_eq!(tcp_length(&[]), None);
+    }
+
+    #[test]
+    fn tcp_scan_drains_whole_messages() {
+        let mut stream = vec![0u8, 12];
+        stream.extend_from_slice(&RESPONSE);
+        stream.extend_from_slice(&[0, 12]);
+        stream.extend_from_slice(&RESPONSE);
+        assert_eq!(scan_tcp(&stream), (28, false));
+        assert_eq!(scan_tcp(&stream[..20]), (14, false));
+        assert_eq!(scan_tcp(&stream[..15]), (14, false));
+        assert_eq!(scan_tcp(&[]), (0, false));
+        assert_eq!(scan_tcp(&[0]), (0, false));
+        // Shorter than a header stops the stream at that message.
+        assert_eq!(scan_tcp(&[0, 5, 1, 2, 3, 4, 5]), (0, true));
+        let mut stopped = stream.clone();
+        stopped[14] = 0;
+        stopped[15] = 5;
+        assert_eq!(scan_tcp(&stopped), (14, true));
     }
 }
