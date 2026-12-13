@@ -2,7 +2,7 @@
 
 ## 1. Read raw Zeek logs
 
-Use the [Python demo](../pqsee_zeek_demo.py) to analyze the [sample Zeek JSON logs](../../data/sample) and print the PQC adoption rates.
+Use the [Python script](../pqsee_zeek_demo.py) to analyze the [sample Zeek JSON logs](../../data/sample) and print the PQC adoption rates.
 
 <details>
 <summary><strong>Windows CMD or PowerShell — Python demo</strong></summary>
@@ -55,11 +55,16 @@ Counts include only records that name an algorithm; certificates count once per 
 
 The sample shows post-quantum key exchange in **2 of 3 TLS connections** and **2 of 4 SSH sessions**.
 
+
+<details>
+<summary><strong>Use your own logs with Python.</strong></summary>
 **Use your own logs with Python.** Replace `data/sample` with the folder containing your JSON `ssl.log`, `ssh.log`, or `x509.log` files. To save six CSV tables, add a new output folder as the last argument.
 
 ```sh
 uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
 ```
+
+</details>
 
 ## 2. Live capture
 
@@ -115,7 +120,7 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 ## Build from Source
 
-Use this option to build the latest code from the main branch with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
+Use this option to build the [latest code](../pqsee-rs/src/) from the main branch with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
 
 <details>
 <summary><strong>Windows CMD or PowerShell</strong></summary>
