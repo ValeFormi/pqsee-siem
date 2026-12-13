@@ -1,3 +1,5 @@
+mod community_pr;
+
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -21,6 +23,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Open a prefilled GitHub PR for a report already committed to your fork. No files are uploaded.
+    CommunityPr {
+        /// GitHub owner and fork branch, for example octocat:community-report
+        #[arg(value_name = "OWNER:BRANCH", value_parser = community_pr::compare_url)]
+        url: String,
+        /// Print the link without launching a browser
+        #[arg(long)]
+        print_only: bool,
+    },
     /// Measure PQC adoption in Zeek logs or packet captures and publish aggregate CSVs.
     #[command(after_help = "INPUT can be a capture file, a directory of rotated captures, `-` for a \
                       capture on standard input (for example `tcpdump -w - | pqsee analyze -`), a \
@@ -232,6 +243,12 @@ fn main() -> ExitCode {
     };
     let mut footer = None;
     match command {
+        Command::CommunityPr { url, print_only } => {
+            println!("{url}");
+            if !print_only {
+                community_pr::open(&url);
+            }
+        }
         Command::Analyze {
             input,
             output,
@@ -424,7 +441,10 @@ fn main() -> ExitCode {
             };
             if community_pqc_adoption {
                 match report::write_community_pqc_adoption(&published.directory, capture_seconds) {
-                    Ok(Some(path)) => println!("Local community report saved to {}. Review before sharing. No report uploaded.", path.display()),
+                    Ok(Some(path)) => {
+                        println!("Local community report saved to {}. Review before sharing. No report uploaded.", path.display());
+                        println!("After committing the CSV to your fork, open the PR form with: pqsee community-pr OWNER:BRANCH");
+                    }
                     Ok(None) => eprintln!("No TLS, SSH or X.509 totals to include in the community report."),
                     Err(error) => {
                         eprintln!("Could not save the community report: {error}");
