@@ -76,7 +76,7 @@ Use the [one-line command](../../README.md#live-capture-in-one-command) to captu
 Open Command Prompt or PowerShell **as Administrator** in a writable folder.
 
 ```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\pqsee.exe --version)"
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe?refresh=%RANDOM% -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS?refresh=%RANDOM% -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\pqsee.exe --version)"
 ```
 
 After the checksum matches and PQSee prints its version, start the capture.
@@ -93,7 +93,7 @@ After the checksum matches and PQSee prints its version, start the capture.
 Run these commands in your terminal. For WSL 2, use a Linux terminal inside your distribution.
 
 ```sh
-base=https://github.com/ncsa/pqsee/releases/latest/download && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./pqsee --version
+base=https://github.com/ncsa/pqsee/releases/latest/download && t=$(date +%s) && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file?refresh=$t" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS?refresh=$t" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./pqsee --version
 ```
 
 After PQSee prints its version, start the capture.
@@ -135,13 +135,13 @@ After capture, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city
 **Windows x64 · Open CMD or PowerShell as Administrator**
 
 ```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -o uv.zip && tar.exe -xf uv.zip uv.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\uv.exe run --no-project -- .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption)"
+cmd.exe /d /c "curl.exe -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -o uv.zip && tar.exe -xf uv.zip uv.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe?refresh=%RANDOM% -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS?refresh=%RANDOM% -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\uv.exe run --no-project -- .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption)"
 ```
 
 **macOS, Linux, and WSL 2 (x86-64 or ARM64)**
 
 ```sh
-curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -- --quiet && base=https://github.com/ncsa/pqsee/releases/latest/download && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fqx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
+curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -- --quiet && base=https://github.com/ncsa/pqsee/releases/latest/download && t=$(date +%s) && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file?refresh=$t" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS?refresh=$t" | grep -Fqx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
 ```
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
