@@ -16,9 +16,9 @@ winget.exe install --id astral-sh.uv -e
 Run these commands in a writable folder. If you already have the repository, run only the last line from its root.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
-cd pqsee-main
+cd pqsee
 uv run src/pqsee_zeek_demo.py data/sample
 ```
 
@@ -30,9 +30,9 @@ uv run src/pqsee_zeek_demo.py data/sample
 Open a terminal in a writable folder. You need `curl` and `unzip`.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
-cd pqsee-main
+cd pqsee
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 uv run src/pqsee_zeek_demo.py data/sample
@@ -68,7 +68,7 @@ uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
 
 ## 2. Live capture
 
-Choose your platform to download [PQSee 0.2.3](https://github.com/ncsa/pqsee/releases/tag/v0.2.3) and capture 30 seconds of traffic. If you already have the executable in your current folder, run only the last line.
+Use the [one-line command](../../README.md#live-capture-in-one-command) to capture 30 seconds of traffic, or follow the steps below to verify the [latest release](https://github.com/ncsa/pqsee/releases/latest) before starting the capture. Start in an empty folder. If you already have the executable, skip to the capture command.
 
 <details>
 <summary><strong>Windows CMD or PowerShell (x64)</strong></summary>
@@ -76,10 +76,10 @@ Choose your platform to download [PQSee 0.2.3](https://github.com/ncsa/pqsee/rel
 Open Command Prompt or PowerShell **as Administrator** in a writable folder.
 
 ```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-Windows-x86_64.exe -o pqsee.exe && certutil -hashfile pqsee.exe SHA256 | findstr /ix 6fd6d9caa8dd9bbd7e70c8a7b08c47ebab96ee606dd7d9e57a08178d22b67c12 && .\pqsee.exe --version"
+cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\pqsee.exe --version)"
 ```
 
-After the checksum matches and the command prints `pqsee 0.2.3`, start the capture.
+After the checksum matches and PQSee prints its version, start the capture.
 
 ```cmd
 .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
@@ -93,8 +93,12 @@ After the checksum matches and the command prints `pqsee 0.2.3`, start the captu
 Run these commands in your terminal. For WSL 2, use a Linux terminal inside your distribution.
 
 ```sh
-curl -fsSL "https://github.com/ncsa/pqsee/releases/download/v0.2.3/pqsee-0.2.3-$(uname -s)-$(uname -m)" -o pqsee
-chmod +x ./pqsee
+base=https://github.com/ncsa/pqsee/releases/latest/download && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./pqsee --version
+```
+
+After PQSee prints its version, start the capture.
+
+```sh
 sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 ```
 
@@ -122,7 +126,7 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 ## Build from Source
 
-Use this option to build the [latest code](../pqsee-rs/src/) from the main branch with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
+Use this option to build the [latest release](https://github.com/ncsa/pqsee/releases/latest) from source with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
 
 <details>
 <summary><strong>Windows CMD or PowerShell</strong></summary>
@@ -136,9 +140,9 @@ winget.exe install --id Rustlang.Rustup -e
 Reopen Command Prompt or PowerShell after installation. Run these commands in an empty, writable folder.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
-cd pqsee-main
+cd pqsee
 cargo install --locked --path src/pqsee-rs
 pqsee --version
 ```
@@ -151,9 +155,9 @@ pqsee --version
 Run these commands in your terminal. For WSL 2, use the terminal inside your Linux distribution.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
-cd pqsee-main
+cd pqsee
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 . "$HOME/.cargo/env"
 cargo install --locked --path src/pqsee-rs
@@ -162,7 +166,7 @@ pqsee --version
 
 </details>
 
-From `pqsee-main`, run `pqsee analyze data/sample --summary` to check the build.
+From `pqsee`, run `pqsee analyze data/sample --summary` to check the build.
 
 ## Troubleshooting and details
 
@@ -173,6 +177,6 @@ From `pqsee-main`, run `pqsee analyze data/sample --summary` to check the build.
 - **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Command Prompt or PowerShell as Administrator.
 - **Windows capture fails?** Use PQSee 0.2.2 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
 - **Want a longer capture?** Omit `--duration 30` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
-- **Windows cannot find uv?** Reopen Command Prompt or PowerShell in `pqsee-main` and run `uv run src/pqsee_zeek_demo.py data/sample`.
+- **Windows cannot find uv?** Reopen Command Prompt or PowerShell in `pqsee` and run `uv run src/pqsee_zeek_demo.py data/sample`.
 
 See [the sample live report](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface), [how to read a packet capture](DETAILS.md#1-pqc-in-a-raw-packet-capture), [the CSV files](DETAILS.md#7-output-files), or [more troubleshooting](DETAILS.md#error-messages).

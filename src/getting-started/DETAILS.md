@@ -36,12 +36,12 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the version, `pqsee 0.2.4`.
+The commands below download and extract the source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
-cd pqsee-main
+cd pqsee
 cargo build --release --manifest-path src/pqsee-rs/Cargo.toml
 export PATH="$PWD/src/pqsee-rs/target/release:$PATH"
 pqsee --version
@@ -72,13 +72,13 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#2-live-capture) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/archive/refs/heads/main.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
-cd pqsee-main
+cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
 ```
 
-For live capture, open **Command Prompt or PowerShell as Administrator** in the folder containing `pqsee.exe`. For the source build above, that folder is `pqsee-main\src\pqsee-rs\target\release`.
+For live capture, open **Command Prompt or PowerShell as Administrator** in the folder containing `pqsee.exe`. For the source build above, that folder is `pqsee\src\pqsee-rs\target\release`.
 
 ```cmd
 .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
@@ -92,7 +92,7 @@ If Packet Monitor is already running, PQSee leaves that session alone. Check `pk
 
 ### After the build
 
-The example captures and logs are in the same repository. Run every command of this page from the extracted `pqsee-main` folder. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
+The example captures and logs are in the same repository. Run every command of this page from the extracted `pqsee` folder. [`src/pqsee-rs/README.md`](../pqsee-rs/README.md) describes the commands, the tests, the source layout, and a static build for a sensor without development tools.
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
