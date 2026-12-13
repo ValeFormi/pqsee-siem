@@ -1,0 +1,5 @@
+pqsee_version,os,duration_seconds,city,state,country,protocol,measure,log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm
+0.2.5,macos,30,Savoy,Illinois,US,TLS,hybrid_key_exchange,223,223,129,57.847534
+0.2.5,macos,30,Savoy,Illinois,US,TLS,hybrid_key_exchange_established_only,215,215,121,56.279070
+0.2.5,macos,30,Savoy,Illinois,US,X.509,certificate_public_key,5,5,0,0.000000
+0.2.5,macos,30,Savoy,Illinois,US,X.509,certificate_signature,5,5,0,0.000000
