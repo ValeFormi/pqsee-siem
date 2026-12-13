@@ -39,6 +39,23 @@ If the terminal is noninteractive or the link is too long, [open a report issue]
 
 The summary pools counts separately for each measure. A single connection can contribute to several measures. Larger captures carry more weight. These voluntary observations cannot establish global adoption rates.
 
+## Algorithm details
+
+The development build produces 28 columns. The importer also accepts earlier 12- and 21-column files. Only reports with individual algorithm counts contribute to the algorithm table.
+
+Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
+
+| `algorithm_name` | `algorithm_family` | `algorithm_type` | `algorithm_origin` | `standardization_status` | `algorithm_records` | `algorithm_percentage` |
+|---|---|---|---|---|---:|---:|
+| X25519MLKEM768 | ML-KEM | hybrid-kem | NIST | standard | 53 | 77.941176 |
+| x25519 | ECDH | classical | | | 10 | 14.705882 |
+| secp256r1 | ECDH | classical | | | 5 | 7.352941 |
+
+- Names, families, types, origins and statuses come from the [identifier catalog](../src/pqsee-rs/data/pqc-identifiers.csv) and [recognized classical labels](../src/pqsee-rs/data/community-classical.csv). Origin describes the catalog attribution, independent of the contributor’s location. Unavailable metadata stays blank.
+- Aliases for the same catalog entry share one count. Unrecognized identifiers stay unnamed and contribute to an aggregate bucket. Review the CSV before sharing, since uncommon combinations can reveal information about your network.
+- `algorithm_records` counts observations of that algorithm. `algorithm_percentage` is 100 times that count divided by `records_with_algorithm` for the same protocol and measure, including unclassified values. The workflow checks counts against each type and recomputes pooled percentages from counts.
+- A long CSV may exceed the prefilled issue URL limit. Use the saved CSV instructions above or submit the file by pull request.
+
 ## Compare PQC and classical use
 
 The development build adds nine aggregate counters to each protocol and measure. PQSee 0.2.5 submissions still contribute to the original adoption summary. They lack the detail needed for the new comparison, so the workflow leaves them out of this table.
@@ -62,7 +79,7 @@ Each hybrid or composite counts once on the PQC side. Unclassified values stay s
 
 ### Catalog types and report columns
 
-The [identifier catalog](../CATALOG.md) contains 336 entries. These are definitions, not traffic volumes. The CSV carries counts by type, without individual algorithm names. Examples below illustrate how a recognized label maps to a type.
+The [identifier catalog](../CATALOG.md) contains 336 entries. These are definitions, not traffic volumes. The development CSV carries both counts by type and a breakdown of recognized algorithms. Examples below illustrate how a recognized label maps to a type.
 
 | New counter | Catalog entries | Example |
 |---|---:|---|

@@ -34,6 +34,41 @@ class Reports(unittest.TestCase):
             with self.subTest(counts=counts), self.assertRaises(ValueError):
                 detailed(counts)
 
+    def test_named_algorithms_are_allowlisted_and_reconciled(self):
+        prefix = ",".join(self.row.split(",")[:8]) + "," * 14
+        total = self.row + ",0,2,0,0,0,0,0,1,0" + "," * 7
+        hybrid = prefix + "X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,2,66.666667"
+        classical = prefix + "x25519,ECDH,classical,,,1,33.333333"
+        def parse(*lines):
+            text = "\n".join([check.ALGORITHM_HEADER, total, *lines])
+            return issue.parse(f"```csv\n{text}\n```")
+        path, raw = parse(hybrid, classical)
+        details = {}
+        rows = validate(path, raw, details)
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(sum(details.values()), 3)
+        for bad in (hybrid.replace("X25519MLKEM768", "private-label"),
+                    hybrid.replace("NIST", "private"), hybrid.replace("standard", "draft"),
+                    hybrid.replace("66.666667", "50.000000"),
+                    hybrid.replace("2,66.666667", "1,33.333333"),
+                    hybrid.replace("ML-KEM", "RSA")):
+            with self.subTest(row=bad), self.assertRaises(ValueError):
+                parse(bad, classical)
+        with self.assertRaises(ValueError):
+            parse(hybrid, classical, classical)
+        with self.assertRaises(ValueError):
+            parse(hybrid)
+
+    def test_unnamed_bucket_preserves_counts_only(self):
+        prefix = ",".join(self.row.split(",")[:8]) + "," * 14
+        total = self.row + ",0,2,0,0,0,0,0,0,1" + "," * 7
+        hybrid = prefix + "X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,2,66.666667"
+        unknown = prefix + ",,unclassified,,,1,33.333333"
+        body = f"```csv\n{check.ALGORITHM_HEADER}\n{total}\n{hybrid}\n{unknown}\n```"
+        issue.parse(body)
+        with self.assertRaises(ValueError):
+            issue.parse(body.replace(",,unclassified", ",secret,unclassified"))
+
     def test_ratio_excludes_unknown_and_legacy_reports(self):
         key = ("TLS", "hybrid_key_exchange")
         records = [{key: (100, 100, 50)}, {key: (6, 6, 4, 0, 4, 0, 0, 0, 0, 0, 1, 1)}]

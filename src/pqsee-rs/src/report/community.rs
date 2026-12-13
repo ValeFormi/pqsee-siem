@@ -1,6 +1,7 @@
 //! Opt-in public report. Only allowlisted measures and coarse location leave this module.
 use super::read_csv;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::{io, path::Path};
 
 #[derive(Default, Deserialize)]
@@ -66,7 +67,17 @@ const KINDS: [&str; 9] = [
     "unclassified",
 ];
 
-fn kind(field: &str, label: &str) -> &'static str {
+// Only canonical names from compiled-in catalogs can reach the public CSV.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+struct Algorithm {
+    name: &'static str,
+    family: &'static str,
+    kind: &'static str,
+    origin: &'static str,
+    status: &'static str,
+}
+
+fn algorithm(field: &str, label: &str) -> Algorithm {
     use crate::identifiers::{Catalog, Protocol::*};
     let catalog = Catalog::builtin();
     let entry = match field {
@@ -83,19 +94,54 @@ fn kind(field: &str, label: &str) -> &'static str {
         _ => None,
     };
     if let Some(id) = entry {
-        return id.kind.as_str();
+        return Algorithm {
+            name: &id.name,
+            family: &id.family,
+            kind: &id.kind,
+            origin: &id.origin,
+            status: &id.status,
+        };
     }
-    match crate::catalog::CATALOG
-        .field(field)
-        .and_then(|labels| labels.get(label))
+    for line in include_str!("../../data/community-classical.csv")
+        .lines()
+        .skip(1)
     {
-        Some(true) => "other-pqc",
-        Some(false) => "classical",
-        None => "unclassified",
+        let mut fields = line.split(',');
+        let (Some(key), Some(name), Some(family)) = (fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        if key == field && name == label {
+            return Algorithm {
+                name,
+                family,
+                kind: "classical",
+                origin: "",
+                status: "",
+            };
+        }
+    }
+    let kind = if crate::catalog::CATALOG.is_pq(field, label) {
+        "other-pqc"
+    } else {
+        "unclassified"
+    };
+    Algorithm {
+        name: "",
+        family: "",
+        kind,
+        origin: "",
+        status: "",
     }
 }
 
-fn type_counts(directory: &Path, protocol: &str, measure: &str) -> io::Result<[u64; 9]> {
+#[derive(Default)]
+struct Breakdown {
+    counts: [u64; 9],
+    algorithms: BTreeMap<Algorithm, u64>,
+}
+
+fn breakdown(directory: &Path, protocol: &str, measure: &str) -> io::Result<Breakdown> {
     let (file, field, field_col, label_col, count_col) = match (protocol, measure) {
         ("TLS", "hybrid_key_exchange_established_only") => {
             ("tls-handshake-outcomes.csv", "curve", 0, 1, 4)
@@ -108,25 +154,29 @@ fn type_counts(directory: &Path, protocol: &str, measure: &str) -> io::Result<[u
         }
         _ => ("algorithm-totals.csv", "certificate.sig_alg", 1, 2, 3),
     };
-    let mut counts = [0u64; 9];
+    let mut result = Breakdown::default();
     for row in read_csv(&directory.join(file))? {
         if row.len() <= count_col || row[field_col] != field || super::unavailable(&row[label_col])
         {
             continue;
         }
-        let class = kind(field, &row[label_col]);
+        let info = algorithm(field, &row[label_col]);
         let index = KINDS
             .iter()
-            .position(|&k| k == class)
+            .position(|&k| k == info.kind)
             .ok_or(io::ErrorKind::InvalidData)?;
         let n = row[count_col]
             .parse::<u64>()
             .map_err(|_| io::ErrorKind::InvalidData)?;
-        counts[index] = counts[index]
+        if n == 0 {
+            continue;
+        }
+        result.counts[index] = result.counts[index]
             .checked_add(n)
             .ok_or(io::ErrorKind::InvalidData)?;
+        *result.algorithms.entry(info).or_default() += n;
     }
-    Ok(counts)
+    Ok(result)
 }
 
 pub fn export(directory: &Path, seconds: u64) -> io::Result<Option<(std::path::PathBuf, String)>> {
@@ -165,7 +215,7 @@ fn write_report(
         if total == 0 {
             continue;
         }
-        let counts = type_counts(directory, protocol, measure)?;
+        let Breakdown { counts, algorithms } = breakdown(directory, protocol, measure)?;
         if counts.iter().map(|&n| u128::from(n)).sum::<u128>() != u128::from(known) {
             return Err(io::ErrorKind::InvalidData.into());
         }
@@ -179,8 +229,21 @@ fn write_report(
             format!("{:.6}", 100.0 * pqc as f64 / known as f64)
         };
         rows.push(format!(
-            "{protocol},{measure},{total},{known},{pqc},{pct},{detail}"
+            "{protocol},{measure},{total},{known},{pqc},{pct},{detail},,,,,,,"
         ));
+        // Leave all thirteen measure totals empty on detail rows to prevent double counting.
+        for (info, records) in algorithms {
+            let percentage = 100.0 * records as f64 / known as f64;
+            rows.push(format!(
+                "{protocol},{measure},{},{},{},{},{},{},{records},{percentage:.6}",
+                ",".repeat(12),
+                info.name,
+                info.family,
+                info.kind,
+                info.origin,
+                info.status
+            ));
+        }
     }
     if rows.is_empty() {
         return Ok(None);
@@ -193,7 +256,9 @@ fn write_report(
         "pqsee_version,os,duration_seconds,city,state,country,protocol,measure,",
         "log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm,",
         "kem,hybrid_kem,signature,hybrid_signature,composite_signature,stateful_signature,",
-        "other_pqc,classical,unclassified\n"
+        "other_pqc,classical,unclassified,",
+        "algorithm_name,algorithm_family,algorithm_type,algorithm_origin,standardization_status,",
+        "algorithm_records,algorithm_percentage\n"
     ));
     for row in rows {
         csv.push_str(&format!(
@@ -234,11 +299,14 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
     )).unwrap().unwrap();
     let csv = std::fs::read_to_string(path).unwrap();
     assert_eq!(csv, preview);
-    assert_eq!(csv.lines().count(), 3);
+    assert_eq!(csv.lines().count(), 5);
     assert!(csv.contains(
-        ",30,Montréal,Quebec,CA,TLS,hybrid_key_exchange,3,2,1,50.000000,0,1,0,0,0,0,0,1,0\n"
+        ",30,Montréal,Quebec,CA,TLS,hybrid_key_exchange,3,2,1,50.000000,0,1,0,0,0,0,0,1,0,,,,,,,\n"
     ));
-    assert!(csv.ends_with(",30,Montréal,Quebec,CA,SSH,host_key,1,0,0,,0,0,0,0,0,0,0,0,0\n"));
+    assert!(csv.ends_with(",30,Montréal,Quebec,CA,SSH,host_key,1,0,0,,0,0,0,0,0,0,0,0,0,,,,,,,\n"));
+    assert!(csv.lines().all(|line| line.split(',').count() == 28));
+    assert!(csv.contains(",X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,50.000000"));
+    assert!(csv.contains(",x25519,ECDH,classical,,,1,50.000000"));
     assert!(!csv.contains("secret"));
     assert!(!csv.contains("192.0.2.1"));
     std::fs::write(&daily, "header\nTOTAL,1,SSH,host_key,1,0,1,,\n").unwrap();
@@ -256,6 +324,12 @@ fn rejects_untrusted_location_fields() {
 
 #[test]
 fn distinguish_classical_unlisted_and_catalog_kinds() {
+    let kind = |field: &str, label: &str| algorithm(field, label).kind;
+    assert_eq!(
+        algorithm("curve", "unknown-4588"),
+        algorithm("curve", "X25519MLKEM768")
+    );
+    assert_eq!(algorithm("curve", "private-host").name, "");
     assert_eq!(kind("curve", "unknown-4588"), "hybrid-kem");
     assert_eq!(kind("curve", "MLKEM768"), "kem");
     assert_eq!(kind("curve", "unknown-65535"), "unclassified");
@@ -281,7 +355,35 @@ fn completed_tls_uses_established_counts_only() {
     std::fs::write(dir.path().join("tls-handshake-outcomes.csv"),
         "dimension,value,records,established_false,established_true\ncurve,X25519MLKEM768,6,2,4\ncurve,x25519,5,2,3\ncurve,(unlisted),3,2,1\n").unwrap();
     assert_eq!(
-        type_counts(dir.path(), "TLS", "hybrid_key_exchange_established_only").unwrap(),
+        breakdown(dir.path(), "TLS", "hybrid_key_exchange_established_only")
+            .unwrap()
+            .counts,
         [0, 4, 0, 0, 0, 0, 0, 3, 1]
     );
+}
+
+#[test]
+fn aggregate_aliases_and_never_export_unrecognized_labels() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("daily-adoption.csv"),
+        "header\nTOTAL,1,TLS,hybrid_key_exchange,6,6,3,50,3\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.path().join("algorithm-totals.csv"),
+        concat!(
+            "protocol_log,field,value,records\n",
+            "ssl,curve,X25519MLKEM768,2\nssl,curve,unknown-4588,1\n",
+            "ssl,curve,private-label,1\nssl,curve,unknown-65535,2\n"
+        ),
+    )
+    .unwrap();
+    let (_, csv) = write_report(dir.path(), 30, || Some(Location::default()))
+        .unwrap()
+        .unwrap();
+    assert_eq!(csv.lines().count(), 4);
+    assert!(csv.contains(",X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,3,50.000000"));
+    assert!(csv.contains(",,,unclassified,,,3,50.000000"));
+    assert!(!csv.contains("private-label") && !csv.contains("unknown-"));
 }
