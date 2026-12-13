@@ -33,6 +33,28 @@ Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a termi
 
 To try the sample without capture privileges, extract the sample ZIP and run `.\pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
 
+<!-- checksums:start -->
+## SHA-256 checksums
+
+Built by [GitHub Actions run 49083955086](https://github.com/ncsa/pqsee/actions/runs/49083955086) at commit b88a3b4210c6aa627d2e857c7b16bd1408807a6a.
+
+```text
+d1144ac774e3cb2e57dbdf7762fe0ab8547a0acb00b6f2ff86b72de6c22f6c20  pqsee-0.2.6-Darwin-arm64
+74bc405cb5f69c771d44288c65151bcb6f800087a7623ef0f0dbba285beaea93  pqsee-0.2.6-Darwin-x86_64
+35a130640662c16484039610d623173e710a41b9bae9645c9483de68fd375bff  pqsee-0.2.6-Linux-aarch64
+1fd45fd7d073b103d29b82136e2263d411152e2ef29c56af94de676b5ebbcfa1  pqsee-0.2.6-Linux-x86_64
+42380719c0d8f660aec8647f46c6e456d928a9d17c9dac34362be073324864b8  pqsee-0.2.6-Windows-x86_64.exe
+fe174f1121edf5189e57f1a1a817fb36b4c8e092bb9ec3878466943c20a1d989  pqsee-0.2.6-sample.zip
+d1144ac774e3cb2e57dbdf7762fe0ab8547a0acb00b6f2ff86b72de6c22f6c20  pqsee-Darwin-arm64
+74bc405cb5f69c771d44288c65151bcb6f800087a7623ef0f0dbba285beaea93  pqsee-Darwin-x86_64
+35a130640662c16484039610d623173e710a41b9bae9645c9483de68fd375bff  pqsee-Linux-aarch64
+1fd45fd7d073b103d29b82136e2263d411152e2ef29c56af94de676b5ebbcfa1  pqsee-Linux-x86_64
+42380719c0d8f660aec8647f46c6e456d928a9d17c9dac34362be073324864b8  pqsee-Windows-x86_64.exe
+fe174f1121edf5189e57f1a1a817fb36b4c8e092bb9ec3878466943c20a1d989  pqsee-sample.zip
+b5550b6f81bf8c90c06e7c54135c37f2c4cdb69caba56d19ab1d6f0a79494b92  pqsee-source.zip
+```
+<!-- checksums:end -->
+
 # PQSee 0.2.5
 
 ## Optional community PQC adoption reports
