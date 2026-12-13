@@ -1,0 +1,82 @@
+{
+  "entries": [
+    {
+      "id": "KD-uid",
+      "kind": "field",
+      "fields": [
+        "uid"
+      ],
+      "reason": "Zeek and PQSee each generate connection UIDs independently (Zeek from its conn-id hash seed, PQSee its own); records are matched by 5-tuple and order instead. Observed on every capture tested 2026-12-13: all other fields equal, uid always different."
+    },
+    {
+      "id": "KD-starttls-default",
+      "kind": "missing_record",
+      "log": "ssl",
+      "side": "pqsee",
+      "when": {
+        "resp_p_in": [
+          21,
+          25,
+          110,
+          119,
+          143,
+          389,
+          587,
+          1110,
+          2525,
+          3268,
+          3306,
+          3389,
+          4190,
+          5222,
+          5269,
+          5432,
+          6667
+        ]
+      },
+      "reason": "Zeek's STARTTLS analyzers log ssl.log for TLS after a plaintext greeting (SMTP/POP3/IMAP/...). PQSee parses STARTTLS only under --extended (tcp.rs upgrade_protocol port table, same ports); the default capture profile intentionally omits these records. Evidence: real/real-handshakes.pcap \u2014 Zeek logs 2 STARTTLS ssl records (dst ports 2525 and 1110) that default PQSee omits and --extended logs identically.",
+      "profiles": [
+        "default"
+      ]
+    },
+    {
+      "id": "KD-pqsee-fields",
+      "kind": "field_prefix",
+      "prefix": "pqsee.",
+      "profiles": [
+        "extended"
+      ],
+      "reason": "Extended mode adds pqsee.* fields (offers, sizes, starttls protocol, OCSP sig OID) that have no Zeek counterpart by design. Only suppressed in the extended profile; in the default profile their appearance is a failure."
+    },
+    {
+      "id": "KD-starttls-extended-greeting",
+      "kind": "missing_record",
+      "log": "ssl",
+      "side": "zeek",
+      "profiles": [
+        "extended"
+      ],
+      "when": {
+        "field_in": {
+          "field": "pqsee.starttls",
+          "values": [
+            "smtp",
+            "pop3",
+            "imap",
+            "ftp",
+            "nntp",
+            "ldap",
+            "mysql",
+            "rdp",
+            "sieve",
+            "xmpp",
+            "postgresql",
+            "irc",
+            "unknown"
+          ]
+        }
+      },
+      "reason": "Extended mode upgrades TLS after a plaintext greeting on any port (tcp.rs upgrade_protocol), e.g. IMAP on 1143 and FTP on 2121 in real/real-handshakes.pcap; Zeek's STARTTLS analyzers do not fire there, so Zeek logs no ssl record. On standard STARTTLS ports both sides log and records compare normally."
+    }
+  ]
+}
