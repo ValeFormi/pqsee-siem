@@ -1,6 +1,8 @@
 name: Community PQC adoption
 on:
-  pull_request:
+  pull_request_target:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - 'community-pqc-adoption/submissions/**'
   push:
@@ -18,19 +20,64 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      # Only run code from the trusted base. Never check out a contributor's tree.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
       - name: Test the report validator
         run: python3 -B community-pqc-adoption/test_check.py
-      - name: Validate a single submission against the base branch
-        if: github.event_name == 'pull_request'
+      - name: Validate the proposed merge as data
+        if: github.event_name == 'pull_request_target'
         env:
-          MERGE_SHA: ${{ github.sha }}
+          PR: ${{ github.event.number }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch --no-tags --depth=1 https://github.com/ncsa/pqsee.git "$MERGE_SHA"
-          python3 -I community-pqc-adoption/check.py HEAD "$MERGE_SHA"
+          git fetch --no-tags --depth=1 https://github.com/ncsa/pqsee.git "refs/pull/$PR/merge"
+          python3 -I community-pqc-adoption/check.py HEAD FETCH_HEAD "$EXPECTED_HEAD"
+
+  accept:
+    needs: reports
+    if: >-
+      github.repository == 'ncsa/pqsee' &&
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # No checkout, artifacts, or PR-provided scripts in the write-enabled job.
+      - name: Squash only the validated revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          endpoint="repos/ncsa/pqsee/pulls/$PR"
+          gh api "$endpoint" | jq -e '
+            .state == "open" and .draft == false and .changed_files == 1 and
+            .base.ref == "main" and .base.sha == env.EXPECTED_BASE and
+            .head.sha == env.EXPECTED_HEAD and .mergeable == true' >/dev/null
+          gh api --method PUT "$endpoint/merge" -f sha="$EXPECTED_HEAD" -f merge_method=squash \
+            -f commit_title="Add community PQC adoption report (#$PR)" -f commit_message='' |
+            jq -e '.merged == true'
+
+  summary:
+    needs: [reports, accept]
+    # A merge with GITHUB_TOKEN does not trigger a second push workflow.
+    if: >-
+      !cancelled() && needs.reports.result == 'success' &&
+      (github.event_name != 'pull_request_target' || needs.accept.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
       - name: Summarize accepted submissions
-        if: github.event_name != 'pull_request'
         run: python3 -I community-pqc-adoption/check.py >> "$GITHUB_STEP_SUMMARY"

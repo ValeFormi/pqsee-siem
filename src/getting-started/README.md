@@ -142,7 +142,7 @@ pqsee.exe analyze -i auto --live --duration 30 --community-pqc-adoption
 sudo "$(command -v pqsee)" analyze -i auto --live --duration 30 --community-pqc-adoption
 ```
 
-Review the `community-pqc-adoption-<id>.csv` in the results folder printed by PQSee. To contribute, [open a pull request](../../community-pqc-adoption/README.md#submit-a-report) adding only that file to `community-pqc-adoption/submissions/`. **The file, location and your GitHub identity will be public.** Share only observations you have permission to publish.
+Review the `community-pqc-adoption-<id>.csv` in the results folder printed by PQSee. To contribute, [open a pull request](../../community-pqc-adoption/README.md#submit-a-report) adding only that file to `community-pqc-adoption/submissions/`. GitHub automatically merges a ready pull request that passes the single-report checks. **The file, location and your GitHub identity will be public.** Share only observations you have permission to publish.
 
 ## Build from Source
 

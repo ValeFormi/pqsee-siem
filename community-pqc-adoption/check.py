@@ -63,7 +63,12 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
-def check_change(base, merge):
+def check_change(base, merge, expected_head):
+    # Shallow fetches retain the parent IDs in the commit object.
+    headers = git("cat-file", "commit", merge).split(b"\n\n", 1)[0].splitlines()
+    parents = [line[7:] for line in headers if line.startswith(b"parent ")]
+    require(parents == [git("rev-parse", base).strip(), expected_head.encode("ascii")],
+            "The base or PR changed. Revalidate the latest revision.")
     # Inspect Git objects without checking out or executing contributor files.
     diff = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, merge).split(b"\0")
     require(len(diff) == 3, "Submit exactly one new CSV per pull request")
@@ -92,7 +97,9 @@ def summary():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3:
+    if len(sys.argv) == 1:
+        summary()
+    elif len(sys.argv) == 4:
         check_change(*sys.argv[1:])
     else:
-        summary()
+        sys.exit("Expected BASE MERGE HEAD for submission validation")

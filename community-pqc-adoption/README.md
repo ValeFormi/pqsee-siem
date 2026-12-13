@@ -1,13 +1,13 @@
 # Community PQC adoption
 
-Share one live observation by pull request. Participation is optional. Only contribute measurements you have permission to publish. The [latest successful main workflow run](https://github.com/ncsa/pqsee/actions/workflows/community-pqc-adoption.yml?query=branch%3Amain+is%3Asuccess) summarizes accepted reports.
+Share one live observation by pull request. Participation is optional. Only contribute measurements you have permission to publish. The [latest successful summary](https://github.com/ncsa/pqsee/actions/workflows/community-pqc-adoption.yml?query=is%3Asuccess) summarizes accepted reports.
 
 ## Submit a report
 
 1. Follow [Getting Started](../src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) to generate a report. Use ordinary traffic on a network you control. Leave out replays, synthetic tests and overlapping captures.
 2. Review the entire `community-pqc-adoption-<id>.csv` in your results folder. A public contribution associates your GitHub account with the location and counts. Even a closed pull request may remain visible. If anything is sensitive, keep the file local.
 3. [Fork PQSee](https://github.com/ncsa/pqsee/fork). In your fork, open `community-pqc-adoption/submissions/`, choose **Add file → Upload files**, and add only that CSV with its original name. Commit to a new branch and open a pull request against `ncsa/pqsee:main`. Leave out packet captures, logs, screenshots and the rest of the results folder.
-4. The workflow checks the filename, schema, location fields, counts and percentages. The filename uses the first 16 hex digits of the SHA-256 of the CSV with LF line endings. An identical file already present cannot be added twice. Maintainers review submissions before merging.
+4. The workflow checks the filename, schema, location fields, counts and percentages. The filename uses the first 16 hex digits of the SHA-256 of the CSV with LF line endings. An identical file already present cannot be added twice. GitHub automatically squash-merges a ready pull request only when it adds one valid report to `main`. Drafts stay open. Changes to existing files, code or multiple reports do not qualify. Validation checks the format and arithmetic. It cannot verify the origin of a measurement.
 
 ## What the CSV contains
 
