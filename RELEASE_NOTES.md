@@ -4,6 +4,31 @@ The live header counts distinct PQC identifiers as soon as a TLS or QUIC server 
 
 The live header and Settings now use the 307 post-quantum and hybrid identifiers in the catalog. The full catalog includes 29 additional classical identifiers. CSV reports are unchanged.
 
+[PQSee on crates.io](https://crates.io/crates/pqsee)
+
+## Download PQSee 0.2.4
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.2.4/pqsee-0.2.4-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.4/pqsee-0.2.4-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.4/pqsee-0.2.4-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.4/pqsee-0.2.4-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.2.4/pqsee-0.2.4-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.2.4/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.2.4/pqsee-0.2.4-sample.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
+Save the executable as `pqsee.exe` on Windows or `pqsee` elsewhere. Open a terminal in the download folder. For a 30-second live view, run the command for your system.
+
+| Terminal | Command |
+|---|---|
+| Windows CMD or PowerShell as Administrator | `.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30` |
+| macOS, Linux, WSL 2 | `chmod +x ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30` |
+
+To try the sample without capture privileges, extract the sample ZIP and run `.\pqsee.exe analyze sample --summary` on Windows or `./pqsee analyze sample --summary` on macOS and Linux.
+
 # PQSee 0.2.3
 
 [Install PQSee 0.2.3 from crates.io](https://crates.io/crates/pqsee/0.2.3) or [watch the 30-second live demo](https://github.com/ncsa/pqsee/blob/v0.2.3/src/getting-started/demo/live-en0.gif).
