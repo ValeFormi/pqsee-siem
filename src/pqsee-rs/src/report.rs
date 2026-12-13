@@ -316,3 +316,6 @@ mod summary_tests {
         assert!(text.contains(" 25.0%  X25519MLKEM768 2\n"), "{text}");
     }
 }
+
+mod community;
+pub use community::export as write_community_pqc_adoption;

@@ -1,0 +1,36 @@
+name: Community PQC adoption
+on:
+  pull_request:
+    paths:
+      - 'community-pqc-adoption/submissions/**'
+  push:
+    branches: [main]
+    paths:
+      - 'community-pqc-adoption/**'
+      - '.github/workflows/community-pqc-adoption.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Test the report validator
+        run: python3 -B community-pqc-adoption/test_check.py
+      - name: Validate a single submission against the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          git fetch --no-tags --depth=1 https://github.com/ncsa/pqsee.git "$MERGE_SHA"
+          python3 -I community-pqc-adoption/check.py HEAD "$MERGE_SHA"
+      - name: Summarize accepted submissions
+        if: github.event_name != 'pull_request'
+        run: python3 -I community-pqc-adoption/check.py >> "$GITHUB_STEP_SUMMARY"

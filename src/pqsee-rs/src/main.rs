@@ -73,6 +73,9 @@ enum Command {
         /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
         #[arg(long, requires = "live")]
         system_info: bool,
+        /// Save a local aggregate CSV with city, region and country from IPinfo (sees your public IP). No automatic submission.
+        #[arg(long, requires = "interface")]
+        community_pqc_adoption: bool,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
         refresh: f64,
@@ -244,6 +247,7 @@ fn main() -> ExitCode {
             no_promiscuous,
             live: live_stats,
             system_info: _,
+            community_pqc_adoption,
             refresh,
             speed,
             zeek,
@@ -309,6 +313,7 @@ fn main() -> ExitCode {
                 usage_error("--live needs a capture file, a directory of captures, or --interface.");
             }
             // Captures are parsed into temporary hourly archives first.
+            let mut capture_seconds = 0;
             let _scratch;
             let archive_dir = if let Some(config) = &live {
                 let Ok(scratch) = tempfile::Builder::new().prefix("pqsee-capture").tempdir() else {
@@ -317,8 +322,10 @@ fn main() -> ExitCode {
                 };
                 let features = if extended { capture::Features::extended() } else { capture::Features::default() };
                 let options = capture::Options { zeek, local_networks: Vec::new(), features };
+                let started = std::time::Instant::now();
                 match capture::run_live_with_info(config, scratch.path(), &options, info.as_ref()) {
                     Ok(parsed) => {
+                        capture_seconds = started.elapsed().as_secs_f64().round() as u64;
                         footer = info.as_ref().map(|host| host.report(&parsed));
                         if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
                             eprintln!("Found no SSH, TLS, X.509 or DNSSEC records on {} ({parsed}).", config.interface);
@@ -415,6 +422,16 @@ fn main() -> ExitCode {
                     return ExitCode::FAILURE;
                 }
             };
+            if community_pqc_adoption {
+                match report::write_community_pqc_adoption(&published.directory, capture_seconds) {
+                    Ok(Some(path)) => println!("Local community report saved to {}. Review before sharing. No report uploaded.", path.display()),
+                    Ok(None) => eprintln!("No TLS, SSH or X.509 totals to include in the community report."),
+                    Err(error) => {
+                        eprintln!("Could not save the community report: {error}");
+                        return ExitCode::FAILURE;
+                    }
+                }
+            }
             if summary || captures.is_some() || live.is_some() {
                 match report::adoption_summary(&published.directory) {
                     Ok(text) => print!("{text}"),
@@ -497,6 +514,16 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn community_pqc_adoption_requires_a_live_interface_and_defaults_off() {
+        assert!(Cli::try_parse_from(["pqsee", "analyze", "sample", "--community-pqc-adoption"]).is_err());
+        for enabled in [false, true] {
+            let mut args = vec!["pqsee", "analyze", "-i", "auto"];
+            if enabled { args.push("--community-pqc-adoption"); }
+            assert!(matches!(Cli::try_parse_from(args).unwrap().command, Command::Analyze { community_pqc_adoption, .. } if community_pqc_adoption == enabled));
+        }
+    }
 
     #[test]
     fn system_info_requires_live_and_defaults_off() {

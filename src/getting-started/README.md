@@ -124,6 +124,26 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 `WIRE` shows the first bytes of the latest handshake fields.
 
+### Share a community PQC adoption report (optional)
+
+The `--community-pqc-adoption` flag is available in the current source tree. The published 0.2.4 binary predates it. With [Rust and Cargo](https://rustup.rs/) installed, run `cargo install --locked --git https://github.com/ncsa/pqsee.git pqsee` to install the development version.
+
+After capture, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate TLS, SSH and X.509 counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
+
+**Windows CMD or PowerShell as Administrator**
+
+```cmd
+pqsee.exe analyze -i auto --live --duration 30 --community-pqc-adoption
+```
+
+**WSL 2, macOS and Linux**
+
+```sh
+sudo "$(command -v pqsee)" analyze -i auto --live --duration 30 --community-pqc-adoption
+```
+
+Review the `community-pqc-adoption-<id>.csv` in the results folder printed by PQSee. To contribute, [open a pull request](../../community-pqc-adoption/README.md#submit-a-report) adding only that file to `community-pqc-adoption/submissions/`. **The file, location and your GitHub identity will be public.** Share only observations you have permission to publish.
+
 ## Build from Source
 
 Use this option to build the [latest release](https://github.com/ncsa/pqsee/releases/latest) from source with Rust 2024. Choose one platform and run the commands in a new folder. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
