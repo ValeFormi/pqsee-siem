@@ -739,7 +739,7 @@ impl Tls {
                 }
                 (u16::from(head[2]) + 300, length as usize)
             } else {
-                (u16::from(head[0]), usize::from(u16::from_be_bytes([head[3], head[4]])))
+                (u16::from(head[0]), super::record::body_length(&head).expect("5-byte head"))
             };
             if available < 5 + length {
                 break;

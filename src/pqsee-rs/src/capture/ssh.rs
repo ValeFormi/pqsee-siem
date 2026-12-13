@@ -558,23 +558,32 @@ impl Ssh {
                 at += skip;
                 break;
             }
-            let length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]);
-            let length = if self.zeek == ZeekVersion::V9 { length.min(MAX_PACKET_LENGTH) } else { length };
             let total = match self.version {
-                Version::Ssh2 => length as usize + 4,
-                Version::Ssh1 => length as usize + 4 + 8 - (length as usize % 8),
+                // Zeek 9 clamps the declared length; Zeek 8 does not.
+                Version::Ssh2 => {
+                    let cap = (self.zeek == ZeekVersion::V9).then_some(MAX_PACKET_LENGTH);
+                    let Some(total) = super::sshpacket::declared_total(buffer, cap) else {
+                        at += skip;
+                        break;
+                    };
+                    total
+                }
+                Version::Ssh1 => {
+                    let length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as u64;
+                    length + 4 + 8 - (length % 8)
+                }
                 _ => {
                     self.violation(ctx);
                     self.stopped = true;
                     break;
                 }
             };
-            if buffer.len() < total {
+            if (buffer.len() as u64) < total {
                 at += skip;
                 break;
             }
-            let packet = buffer[4..total].to_vec();
-            at += skip + total;
+            let packet = buffer[4..total as usize].to_vec();
+            at += skip + total as usize;
             if self.version == Version::Ssh1 {
                 // SSH1 key exchange: Zeek parses it, but nothing reaches ssh.log
                 // except through the version strings. Stop here.
@@ -599,15 +608,15 @@ impl Ssh {
     /// One SSH2 binary packet (without the length field).
     fn packet(&mut self, ctx: &mut Ctx, is_orig: bool, packet: &[u8]) -> Parse<()> {
         let side = usize::from(is_orig);
-        let mut c = Cursor { data: packet };
-        let padding = c.u8()?;
-        let msg_type = c.u8()?;
-        let payload_length = (packet.len() as u32).wrapping_sub(u32::from(padding)).wrapping_sub(2);
-        if msg_type == MSG_NEWKEYS {
+        // NEWKEYS switches the state even when the padding then fails to
+        // validate, as the wrapping subtraction it replaces did.
+        if packet.len() >= 2 && packet[1] == MSG_NEWKEYS {
             self.state[side] = State::Encrypted;
         }
-        let payload = c.take(payload_length as usize)?;
-        c.take(usize::from(padding))?;
+        let Some((_, msg_type, payload_length)) = super::sshpacket::layout(packet) else {
+            return Err(Malformed);
+        };
+        let payload = &packet[2..2 + payload_length];
         let mut p = Cursor { data: payload };
         match self.state[side] {
             State::KexInit => {

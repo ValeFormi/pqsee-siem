@@ -29,28 +29,12 @@ struct Tlv<'a> {
 }
 
 /// Reads one DER element from the front of `input`, returning it and the rest.
+/// The header is decoded by the verified `der` module.
 fn tlv(input: &[u8]) -> Option<(Tlv<'_>, &[u8])> {
-    let tag = *input.first()?;
-    if tag & 0x1f == 0x1f {
-        return None;
-    }
-    let first = *input.get(1)?;
-    let (len, header) = if first < 0x80 {
-        (usize::from(first), 2)
-    } else {
-        let count = usize::from(first & 0x7f);
-        if count == 0 || count > 4 {
-            return None;
-        }
-        let mut len = 0usize;
-        for i in 0..count {
-            len = (len << 8) | usize::from(*input.get(2 + i)?);
-        }
-        (len, 2 + count)
-    };
-    let end = header.checked_add(len)?;
-    let raw = input.get(..end)?;
-    Some((Tlv { tag, raw, body: &raw[header..] }, &input[end..]))
+    let (tag, body_start, total) = super::der::header(input)?;
+    let total = usize::try_from(total).ok()?;
+    let raw = input.get(..total)?;
+    Some((Tlv { tag, raw, body: &raw[body_start..] }, &input[total..]))
 }
 
 /// The elements of a constructed value.

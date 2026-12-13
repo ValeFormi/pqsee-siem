@@ -178,15 +178,14 @@ pub(crate) struct Parsed {
 
 /// Parses a DNS response. `None` when the bytes are not a DNS response.
 pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
-    if message.len() < 12 {
+    let Some((flags, qd, an, ns, ar)) = super::dnsheader::header(message) else {
         return None;
-    }
-    let flags = be16(message, 2)?;
+    };
     // A response to a standard query.
     if flags & 0x8000 == 0 || (flags >> 11) & 0x0F != 0 {
         return None;
     }
-    let counts: Vec<usize> = (0..4).map(|i| usize::from(be16(message, 4 + 2 * i).unwrap_or(0))).collect();
+    let counts = [usize::from(qd), usize::from(an), usize::from(ns), usize::from(ar)];
     if counts[0] > 4 {
         return None;
     }
@@ -231,7 +230,7 @@ pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
     }
     Some(Parsed {
         query,
-        rcode: (flags & 0x0F) as u8,
+        rcode: super::dnsheader::rcode(flags),
         groups: seen.into_iter().map(|(group, seen)| (group, seen.records, seen.bytes)).collect(),
         rrsig,
     })
@@ -316,7 +315,7 @@ impl Analyzer for DnsTcp {
         let buffer = &mut self.buffers[usize::from(is_orig)];
         buffer.extend_from_slice(data);
         let mut at = 0;
-        while let Some(length) = be16(buffer, at).map(usize::from) {
+        while let Some(length) = super::dnsheader::tcp_length(&buffer[at..]) {
             // Shorter than a header: this stream is not DNS.
             if length < 12 {
                 self.stopped = true;

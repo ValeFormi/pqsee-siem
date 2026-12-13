@@ -110,11 +110,12 @@ impl<'a> Reader<'a> {
         Ok(self.take(1)?[0])
     }
 
-    /// A `VariableLengthInteger`.
+    /// A `VariableLengthInteger` (RFC 9000 §16), decoded by the verified
+    /// `varint` module.
     fn varint(&mut self) -> Parse<u64> {
-        let first = self.u8()?;
-        let rest = self.take((1u64 << (first >> 6)) - 1)?;
-        Ok(rest.iter().fold(u64::from(first & 0x3f), |v, b| v << 8 | u64::from(*b)))
+        let (value, consumed) = super::varint::decode(&self.data[self.at..]).ok_or(Stop::Violation)?;
+        self.at += consumed;
+        Ok(value)
     }
 }
 
