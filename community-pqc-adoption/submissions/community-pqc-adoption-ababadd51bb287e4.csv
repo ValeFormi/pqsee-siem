@@ -1,0 +1,3 @@
+pqsee_version,os,duration_seconds,city,state,country,protocol,measure,log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm
+0.2.4,linux,30,Champaign,Illinois,US,TLS,hybrid_key_exchange,5,5,0,0.000000
+0.2.4,linux,30,Champaign,Illinois,US,TLS,hybrid_key_exchange_established_only,5,5,0,0.000000
