@@ -581,7 +581,11 @@ impl Ssh {
                     total
                 }
                 Version::Ssh1 => {
-                    let length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as u64;
+                    // The Zeek 9 clamp applied to both versions in main.
+                    let mut length = u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as u64;
+                    if self.zeek == ZeekVersion::V9 {
+                        length = length.min(MAX_PACKET_LENGTH as u64);
+                    }
                     length + 4 + 8 - (length % 8)
                 }
                 _ => {
