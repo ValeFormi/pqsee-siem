@@ -93,19 +93,7 @@ sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 <details>
 <summary><strong>4. Creating an adoption report and comparing it with published rates</strong></summary>
 
-Run this example on the sample from step 2, or replace `sample` with your own log folder or capture file. Choose a new output folder for each report.
-
-**Windows CMD or PowerShell**
-
-```cmd
-cmd.exe /d /c ".\pqsee.exe analyze sample adoption-report --summary && type adoption-report\daily-adoption.csv"
-```
-
-**WSL 2, macOS and Linux**
-
-```sh
-./pqsee analyze sample adoption-report --summary && cat adoption-report/daily-adoption.csv
-```
+PQSee 0.2.6 adds [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details) to [optional community reports](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
 
 Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9-published-baselines-for-comparison) using the same protocol, time period, and denominator. For the NCSA OpenSSH comparison, use the SSH `hybrid_key_exchange` row in [daily-adoption.csv](src/getting-started/DETAILS.md#daily-adoptioncsv) and calculate `100 × pqc_records / log_records_in_scope`. The sample gives 50% (2 of 4). Use your own traffic to measure adoption at your site.
 
@@ -132,8 +120,6 @@ curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -
 ```
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
-
-PQSee 0.2.6 adds [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details) to [optional community reports](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
 
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
