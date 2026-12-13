@@ -126,21 +126,25 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 ### Share a community PQC adoption report (optional)
 
-Run one line in an empty, writable folder with [Cargo](https://rustup.rs/) on your `PATH`. It builds PQSee from GitHub into `./bin` and captures 30 seconds on the default interface. The 0.2.4 binary predates this feature.
+**Available with the next binary release.** The 0.2.4 binary does not support `--community-pqc-adoption`.
+
+Start in an empty, writable folder. Each command downloads uv and the [latest PQSee binary](https://github.com/ncsa/pqsee/releases/latest), verifies the binary’s SHA-256 checksum and captures 30 seconds on the default interface. No Rust or Cargo installation is required.
 
 After capture, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate TLS, SSH and X.509 counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
 
-**Windows CMD or PowerShell as Administrator**
+**Windows x64 · Open CMD or PowerShell as Administrator**
 
 ```cmd
-cmd.exe /d /c "cargo install --locked --root . --git https://github.com/ncsa/pqsee.git pqsee && .\bin\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption"
+cmd.exe /d /c "curl.exe -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -o uv.zip && tar.exe -xf uv.zip uv.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\uv.exe run --no-project -- .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption)"
 ```
 
-**WSL 2, macOS and Linux**
+**macOS, Linux, and WSL 2 (x86-64 or ARM64)**
 
 ```sh
-cargo install --locked --root . --git https://github.com/ncsa/pqsee.git pqsee && sudo ./bin/pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
+curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -- --quiet && base=https://github.com/ncsa/pqsee/releases/latest/download && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS" | grep -Fqx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
 ```
+
+Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
 
 Review the CSV in your terminal. **The link contains the CSV and location.** Opening it sends that information to GitHub and may save it in browser history.
 
