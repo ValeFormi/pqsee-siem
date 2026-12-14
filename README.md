@@ -109,11 +109,11 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 </details>
 
+### Live PQC capture
+
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
 
 *30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
-
-### Live PQC capture
 
 **Run it on your own traffic.** `live` opens the [interactive dashboard](src/getting-started/README.md#interactive-dashboard) on the default network interface for 30 seconds, then writes the report. Capturing needs administrator rights: the macOS and Linux installer asks for your `sudo` password, and on Windows you open Command Prompt or PowerShell **as Administrator**.
 
