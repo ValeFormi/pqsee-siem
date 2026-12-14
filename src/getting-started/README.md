@@ -80,6 +80,10 @@ Options after `live` go to PQSee and replace the defaults, for example `live --d
 
 Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
 
+![PQSee 0.3.3 showing TLS and QUIC algorithm details and header bytes during a loopback capture](demo/live-en0.svg)
+
+*The real PQSee 0.3.3 dashboard during a 30-second loopback capture. [Watch the GIF](demo/live-en0.gif).*
+
 ### Interactive dashboard
 
 Try the dashboard without capture privileges. This command installs PQSee and replays [real PQC handshakes](../../data/pqc-pcaps/real) recorded in a packet capture.
@@ -164,9 +168,7 @@ Use the arrow keys or `j`/`k` to move the cursor through every row of the table.
 
 Both `analyze` and `capture` accept `--live --tui`. With `--system-info`, system information appears in the final report. Redirecting input or diagnostic output switches to the printed view.
 
-![PQSee 0.3.3 showing TLS and QUIC algorithm details and header bytes during a loopback capture](demo/live-en0.svg)
-
-In this [30-second demo](demo/live-en0.gif), PQSee captures local TLS and QUIC connections and replayed SSH and DNSSEC samples on `lo0`. Press `d` to expand TLS key exchange, then `3` to see the QUIC algorithms. Seven of the 14 QUIC server key shares were hybrid, so **TRANSPORT (QUIC)** ends at 50%. Press Tab to return to the overview and `h` to show header bytes.
+In the [30-second demo](demo/live-en0.gif) above, PQSee captures local TLS and QUIC connections and replayed SSH and DNSSEC samples on `lo0`. Press `d` to expand TLS key exchange, then `3` to see the QUIC algorithms. Seven of the 14 QUIC server key shares were hybrid, so **TRANSPORT (QUIC)** ends at 50%. Press Tab to return to the overview and `h` to show header bytes.
 
 The **TLS 1.2 signature** row ends with 9/14 offered and 0/5 in use. Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server signatures were classical.
 

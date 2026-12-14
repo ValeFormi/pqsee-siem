@@ -115,6 +115,18 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 *30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples. [Watch the GIF](src/getting-started/demo/live-en0.gif).*
 
+**Run it on your own traffic.** `live` opens the [interactive dashboard](src/getting-started/README.md#interactive-dashboard) on the default network interface for 30 seconds, then writes the report. Capturing needs administrator rights: the macOS and Linux installer asks for your `sudo` password, and on Windows you open Command Prompt or PowerShell **as Administrator**.
+
+```sh
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- live
+```
+
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd live"
+```
+
+Open a new HTTPS connection during the capture. Options after `live` go to PQSee and replace the defaults, for example `live --duration 120`. Press `?` in the dashboard for its keys and `q` to finish early. Without a terminal, PQSee prints the live view as lines instead. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution, because WSL 2 only sees traffic on its own interface.
+
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
 
