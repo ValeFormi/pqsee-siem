@@ -1,5 +1,12 @@
 # pqsee
 
+[![Latest GitHub release](https://img.shields.io/github/v/release/ncsa/pqsee?label=release&logo=github&cacheSeconds=300)](https://github.com/ncsa/pqsee/releases/latest)
+[![PQSee version on crates.io](https://img.shields.io/crates/v/pqsee.svg?logo=rust&logoColor=white&label=crates.io&color=orange&cacheSeconds=300)](https://crates.io/crates/pqsee)
+[![Release builds](https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/ncsa/pqsee/actions/workflows/release.yml)
+[![crates.io downloads](https://img.shields.io/crates/d/pqsee?logo=rust&logoColor=white&label=downloads&cacheSeconds=3600)](https://crates.io/crates/pqsee)
+[![License: Apache-2.0](https://img.shields.io/crates/l/pqsee?cacheSeconds=86400)](https://github.com/ncsa/pqsee/blob/main/src/pqsee-rs/LICENSE)
+[![Formal verification with Verus](https://img.shields.io/badge/formal%20verification-Verus-blue)](https://github.com/ncsa/pqsee/blob/main/src/pqsee-rs/VERUS.md)
+
 `pqsee` measures post-quantum cryptography (PQC) in TLS, QUIC, X.509 certificates, SSH, and DNSSEC. It parses packets itself, from a capture file or a live network interface, and it also reads Zeek logs. The [Getting Started guide](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md) covers raw Zeek logs and live capture, and [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md) shows each command with the output that it prints.
 
 ## Install
@@ -14,9 +21,23 @@ pqsee --help
 
 To analyze a local packet capture, run `pqsee analyze capture.pcap capture-results`.
 
+Without Rust, one command downloads the release binary for your system, checks it against the release's SHA-256 checksums and runs it. Add `sample`, `analyze PATH` or `live` after the command.
+
+```sh
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- live
+```
+
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd live"
+```
+
+The Windows command works in Command Prompt and PowerShell. Live capture needs `sudo` or an Administrator window.
+
 ## Interactive dashboard
 
-Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal. The [dashboard](https://github.com/ncsa/pqsee/blob/v0.3.4/src/getting-started/README.md#interactive-dashboard) shows client offers, observed PQC use, recent algorithms and catalog counts. Press `p` to freeze the display, `h` for algorithm header bytes or `q` to finish.
+Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal, or `pqsee analyze -i auto --live --tui --extended` with capture privileges to watch live traffic. The [dashboard](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#interactive-dashboard) reads top to bottom: the PQC share over time, a table of the four TCP/IP layers with client offers, PQC in use and the top PQC algorithm, then recent PQC events and the catalog identifiers seen. Use the arrow keys to move through the rows, `d` to list a row's algorithms, `?` for every key and `q` to finish.
+
+![PQSee 0.3.3 dashboard during a 30-second loopback capture](https://raw.githubusercontent.com/ncsa/pqsee/main/src/getting-started/demo/live-en0.svg)
 
 ## Optional community reports
 
@@ -60,7 +81,7 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap capture-results
 |---|---|
 | `pqsee analyze INPUT [OUTPUT]` | Count the PQC in a capture, a folder of captures, standard input (`-`), a folder of Zeek JSON logs, or a Zeek archive, and write CSV reports |
 | `pqsee analyze -i INTERFACE [OUTPUT]` | Capture on a live interface until `--duration`, `--packets`, or Ctrl-C, then report |
-| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with a live view during the capture: the PQC at each of the seven network layers, between clients and servers, and a hexdump of the latest handshake fields (`--refresh` sets the interval; `--extended` adds client offers, TLS 1.2 signatures, QUIC, and DNSSEC) |
+| `pqsee analyze -i INTERFACE --live [OUTPUT]` | The same, with a live view during the capture: the PQC at each of the four TCP/IP layers, client offers against use, and the latest handshake header bytes (`--tui` opens the interactive dashboard; `--refresh` sets the interval; `--extended` adds client offers, TLS 1.2 signatures, QUIC, and DNSSEC) |
 | `pqsee capture INPUT... --output DIR` | Write hourly Zeek-style `ssl`, `ssh`, and `x509` logs from captures or from a live interface (`-i`) |
 | `pqsee enrich INPUT OUTPUT` | Write k-anonymized tables of network prefixes, domains, and AS numbers from a Zeek archive |
 
