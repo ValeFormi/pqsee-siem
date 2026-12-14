@@ -1,3 +1,29 @@
+# PQSee 0.3.5
+
+## Documentation and badges
+
+- The [crates.io page](https://crates.io/crates/pqsee) now shows the release, crates.io, build, download, license and Verus badges, the one-line installers for macOS, Linux, WSL 2 and Windows, and the four-layer interactive dashboard with its recording.
+- The main README adds download, license and Verus badges and repeats the live-capture one-liners below the demo.
+- The dashboard recording in the README and Getting Started now plays automatically for every viewer. Before, it showed only the first frame on systems with reduced motion turned on.
+
+The program is unchanged from 0.3.4 apart from the version number.
+
+[Dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.5/src/getting-started/README.md#interactive-dashboard) · [PQSee 0.3.5 on crates.io](https://crates.io/crates/pqsee/0.3.5)
+
+## Download PQSee 0.3.5
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.5/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.5/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.5/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.4
 
 ## One-line commands in Getting Started
