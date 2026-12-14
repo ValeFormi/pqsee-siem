@@ -14,6 +14,10 @@ pqsee --help
 
 To analyze a local packet capture, run `pqsee analyze capture.pcap capture-results`.
 
+## Interactive dashboard
+
+Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal. The [dashboard](https://github.com/ncsa/pqsee/blob/v0.3.1/src/getting-started/README.md#interactive-dashboard) shows client offers, observed PQC use, recent algorithms and catalog counts. Press `p` to freeze the display, `h` for algorithm header bytes or `q` to finish.
+
 ## Optional community reports
 
 PQSee 0.2.6 adds [per-algorithm counts and percentages](https://github.com/ncsa/pqsee/tree/v0.2.6/community-pqc-adoption#algorithm-details) to the 28-column community CSV. With capture privileges, run `pqsee analyze -i auto --live --duration 30 --community-pqc-adoption`. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV includes city, region, country, OS family, version, duration, aggregate counts and per-algorithm details for recognized labels. It excludes IP addresses and raw packets.

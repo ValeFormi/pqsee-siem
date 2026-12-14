@@ -15,6 +15,7 @@ mod dns;
 pub mod dtoa;
 pub mod live;
 pub mod livestats;
+pub mod tui;
 mod system_info;
 pub use system_info::SystemInfo;
 pub mod json;
@@ -283,17 +284,29 @@ pub(crate) struct Sink {
 
 impl Sink {
     pub fn write(&mut self, kind: Kind, time: f64, line: &JsonLine) -> io::Result<()> {
+        let saved = line.finish();
+        self.write_record(kind, time, &saved, &saved)
+    }
+
+    /// Plain ssl.log has no transport field. Preserve the QUIC attribution
+    /// in the live counters without adding fields to the saved record.
+    fn write_plain_quic(&mut self, time: f64, mut line: JsonLine) -> io::Result<()> {
+        let saved = line.finish();
+        line.str("pqsee.transport", "quic");
+        self.write_record(Kind::Ssl, time, &saved, &line.finish())
+    }
+
+    fn write_record(&mut self, kind: Kind, time: f64, saved: &str, live_line: &str) -> io::Result<()> {
         match kind {
             Kind::Ssl => self.summary.ssl += 1,
             Kind::Ssh => self.summary.ssh += 1,
             Kind::X509 => self.summary.x509 += 1,
             Kind::Dnssec => self.summary.dnssec += 1,
         }
-        let line = line.finish();
         if let Some(live) = &self.live {
-            live.record(kind, &line);
+            live.record(kind, live_line);
         }
-        self.writer.write(kind, time, &line)
+        self.writer.write(kind, time, saved)
     }
 
     /// True when a live view shows the bytes of handshake fields.
@@ -471,6 +484,8 @@ pub struct Replay {
     pub speed: f64,
     /// The output directory as the user gave it, for the view.
     pub output: String,
+    /// Show the interactive full-screen view instead of the printed one.
+    pub tui: bool,
 }
 
 /// The longest wait between two packets of a replay, in seconds. A capture
@@ -559,6 +574,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
             extended: options.features.extended,
             output: replay.output.clone(),
             replay: Some(replay.speed),
+            tui: replay.tui,
         }, info);
         sink.live = Some(std::sync::Arc::clone(&stats));
         live::stop_on_signals();
@@ -590,6 +606,7 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
                     extended: options.features.extended,
                     output: config.output.clone(),
                     replay: None,
+                    tui: config.tui,
                 }, info);
                 sink.live = Some(std::sync::Arc::clone(&stats));
                 livestats::Display::start(stats, std::time::Duration::from_secs_f64(seconds.clamp(0.1, 3600.0)))

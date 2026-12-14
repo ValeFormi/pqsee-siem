@@ -76,6 +76,8 @@ The sample shows PQC key exchange in **2 of 3 TLS connections (66.7%)** and **2 
 <details>
 <summary><strong>3. Running it on a live packet capture</strong></summary>
 
+PQSee 0.3.1 adds an [interactive four-layer dashboard](src/getting-started/README.md#interactive-dashboard) for 80×24 terminals. Use `--live --tui --extended` to see client offers, observed PQC use and a rolling event log.
+
 **Windows CMD or PowerShell (as Administrator)**
 
 ```cmd

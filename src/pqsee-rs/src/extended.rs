@@ -305,6 +305,8 @@ pub struct Tally<'a> {
     /// Keep the post-quantum algorithms in use of the records just counted (`recent`).
     track: bool,
     recent: Vec<(Measure, usize)>,
+    // None if the current record has no client offer, otherwise whether any offered algorithm is PQC.
+    client_offer: Option<bool>,
 }
 
 impl<'a> Tally<'a> {
@@ -356,6 +358,13 @@ impl<'a> Tally<'a> {
             return;
         }
         coverage.with_value += 1;
+        let client_offer = self.track && matches!(measure,
+            Measure::TlsGroupOffer | Measure::TlsKeyShare | Measure::TlsSignatureOffer | Measure::TlsSignatureCertOffer
+            | Measure::TlsDelegatedCredentialOffer | Measure::TlsCipherOffer | Measure::SshKexClientOffer | Measure::SshHostKeyClientOffer
+        );
+        if client_offer {
+            self.client_offer.get_or_insert(false);
+        }
         ids.sort_unstable();
         ids.dedup();
         if ids.is_empty() {
@@ -377,6 +386,9 @@ impl<'a> Tally<'a> {
             groups.push((Grouping::Status, entry.status.as_str(), post_quantum));
             groups.push((Grouping::Kind, entry.kind.as_str(), post_quantum));
             groups.extend(entry.endorsed_by.iter().map(|e| (Grouping::EndorsedBy, e.as_str(), post_quantum)));
+        }
+        if client_offer && pqc {
+            self.client_offer = Some(true);
         }
         coverage.pqc += u64::from(pqc);
         groups.sort_unstable();
@@ -793,6 +805,12 @@ pub fn dnssec_name(number: u32) -> String {
     }
 }
 
+#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+pub(crate) struct CatalogCounts {
+    pub total: usize,
+    pub used: usize,
+}
+
 /// The extended tally of a capture in progress, fed one record at a time (`--live`).
 /// It counts with the code of the report, so both give the same numbers.
 pub struct LiveTally {
@@ -802,19 +820,27 @@ pub struct LiveTally {
     ids: Vec<usize>,
     pqc_catalog_size: usize,
     pqc_ids: HashSet<usize>,
+    client_offers: (u64, u64),
+    pqc_by_kind: BTreeMap<&'static str, CatalogCounts>,
     pqc_records: u64,
 }
 
 impl Default for LiveTally {
     fn default() -> Self {
         let catalog = Catalog::builtin();
+        let mut pqc_by_kind = BTreeMap::new();
+        for entry in catalog.entries().filter(|entry| entry.is_post_quantum()) {
+            pqc_by_kind.entry(entry.kind.as_str()).or_insert_with(CatalogCounts::default).total += 1;
+        }
         LiveTally {
             catalog,
             tally: Tally { track: true, ..Tally::default() },
             resolve: Resolver::new(catalog),
             ids: Vec::new(),
-            pqc_catalog_size: catalog.entries().filter(|entry| entry.is_post_quantum()).count(),
+            pqc_catalog_size: pqc_by_kind.values().map(|counts| counts.total).sum(),
             pqc_ids: HashSet::new(),
+            client_offers: (0, 0),
+            pqc_by_kind,
             pqc_records: 0,
         }
     }
@@ -826,12 +852,22 @@ impl LiveTally {
     pub fn record(&mut self, proto: Proto, line: &[u8]) -> Vec<(Measure, &'static str)> {
         self.ids.clear();
         let _ = scan_line(&mut self.tally, &mut self.resolve, &mut self.ids, self.catalog, proto, line);
+        // Count the handshake once even when several client lists contain PQC.
+        if let Some(pqc) = self.tally.client_offer.take() {
+            self.client_offers.0 += u64::from(pqc);
+            self.client_offers.1 += 1;
+        }
         if !self.tally.recent.is_empty() {
             self.pqc_records += 1;
             self.pqc_ids.extend(self.tally.recent.iter().map(|&(_, id)| id));
         }
         let catalog = self.catalog;
         self.tally.recent.drain(..).map(|(measure, id)| (measure, catalog.get(id).name.as_str())).collect()
+    }
+
+    /// Records offering PQC and all records with a client offer, including TLS over QUIC.
+    pub(crate) fn client_offers(&self) -> (u64, u64) {
+        self.client_offers
     }
 
     pub fn coverage(&self, measure: Measure) -> Coverage {
@@ -883,6 +919,15 @@ impl LiveTally {
     /// Distinct catalog entries in use and records using at least one of them.
     pub(crate) fn pqc_totals(&self) -> (usize, u64) {
         (self.pqc_ids.len(), self.pqc_records)
+    }
+
+    /// Count each catalog identifier once, even when both TLS and QUIC use it.
+    pub(crate) fn pqc_distribution(&self) -> BTreeMap<&'static str, CatalogCounts> {
+        let mut kinds = self.pqc_by_kind.clone();
+        for &id in &self.pqc_ids {
+            kinds.get_mut(self.catalog.get(id).kind.as_str()).expect("PQC catalog kind").used += 1;
+        }
+        kinds
     }
 
     pub(crate) fn pqc_catalog_entries(&self) -> usize {

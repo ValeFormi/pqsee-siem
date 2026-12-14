@@ -106,13 +106,79 @@ sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
 
 Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
 
-### Read the live view
+### Interactive dashboard
+
+With PQSee 0.3.1 or later, replay a packet capture from the terminal.
+
+```sh
+pqsee analyze capture.pcap --live --tui --extended --refresh 0.5
+```
+
+Replace `capture.pcap` with the path to your recording. If you downloaded the executable into the current folder, use `./pqsee` on Linux or macOS and `.\pqsee.exe` on Windows.
+
+Run this from the repository root to replay the included handshakes without capture privileges.
+
+```sh
+cargo run --locked --release --manifest-path src/pqsee-rs/Cargo.toml -- analyze data/pqc-pcaps/real/real-handshakes.pcap --live --tui --extended --refresh 0.5
+```
+
+For live capture on macOS or Linux, use the binary built above.
+
+```sh
+sudo ./src/pqsee-rs/target/release/pqsee analyze -i auto --live --tui --extended --refresh 0.5
+```
+
+At **80×24**, the first row shows capture mode, elapsed time, packet count and the share of protocol records using PQC. The three-row ASCII chart plots that cumulative share across all protocols. Each refresh adds one point at the right edge. The vertical axis stays fixed from 0% to 100%, with 50% at the center. A record with several PQC algorithms counts once. Client offers alone do not count.
+
+The four layers separate client offers from observed use.
+
+- **Client PQC Offers** counts TLS, QUIC and SSH records offering at least one PQC or hybrid algorithm. With `--extended`, each qualifying record counts once even when several client lists include PQC.
+- The **Application** bar shows the PQC share of TLS and SSH key exchanges combined. The **Transport** bar shows the PQC share of QUIC server key exchanges. An empty track with a dash means there are no observations yet.
+- **PQC %** and **Used/All** describe the same share for each measure. For example, 114 PQC key exchanges out of 139 observed TLS key exchanges gives 82.0%.
+- **Server PQC** shows the most frequently observed PQC algorithm on that row. **Count** applies only to the displayed algorithm. If several algorithms appear, the PQC total in the center can exceed this count. Press `d` and use `,` or `.` to inspect the others.
+
+An offer alone cannot confirm that a server received or selected an algorithm.
+
+| Key | TCP/IP layer | OSI layers | Measures |
+| --- | --- | --- | --- |
+| `4` | Application | 7–5 | TLS, X.509, SSH and DNSSEC |
+| `3` | Transport | 4 | QUIC key exchange |
+| `2` | Internet | 3 | Packets per second |
+| `1` | Link | 2–1 | Link type and throughput |
+
+At 80×24, **PQC EVENTS** shows three recent events with **Time**, **Type** and **Algorithm** columns. New events appear at the bottom. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`.
+
+**Type** uses the detailed catalog categories, including KEM, Hybrid KEM and Signature. **Algorithm** displays a hybrid such as `X25519MLKEM768` as `X25519+ML-KEM-768`. A purely post-quantum algorithm appears by itself. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
+
+The **PQC CATALOG** table groups the built-in catalog by algorithm type. **IDs** counts entries and **Share** gives their percentage of all 307 post-quantum and hybrid identifiers. The separate **Used** box to its right counts distinct identifiers across Application and Transport for each row. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total.
+
+At 80×24, the table combines the six types into key encapsulation mechanisms (KEMs) and signatures. Press `c` to hide the chart and see all six types alongside six recent events. Press `c` again to restore the chart. Narrower terminals stack the panels vertically. The bottom border keeps the unique identifier count when the table cannot fit.
+
+Press `h` to show up to four bytes from each recent algorithm header inside its layer. Press `d` for details about the selected measure. These rows can temporarily replace the chart or reduce the space for events and catalog rows. Press Tab to close details and hex.
+
+| Key | Action |
+| --- | --- |
+| `c` | Toggle the PQC chart |
+| `h` | Toggle algorithm header bytes |
+| `d` | Toggle measure details |
+| `1`–`4` or left/right | Select a layer |
+| Up/down or `k`/`j` | Select a measure |
+| Page Up/Down or `,`/`.` | Move through the observed algorithms |
+| `p` | Freeze or resume the display while capture continues |
+| `+`/`-` | Refresh faster or slower |
+| `s` | Write the displayed frame to `pqsee-live-snapshot.txt` |
+| `?` | Toggle a shortcut hint in the bottom border |
+| `q` or Ctrl-C | Finish and save results |
+
+Both `analyze` and `capture` accept `--live --tui`. With `--system-info`, system information appears in the final report. Redirecting input or diagnostic output switches to the printed view.
+
+### Read the printed live view
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
 The **PQC records** counter counts each log record that uses PQC once, even if several fields match. **Unique PQC identifiers used** counts distinct post-quantum and hybrid catalog entries. TLS and QUIC server key shares appear immediately, so an identifier can appear before the connection produces a log record. Client offers alone do not count.
 
-The 0.2.3 demo above uses the full catalog size of 336. Since 0.2.4, PQSee uses 307 because it excludes 29 classical identifiers. A hundred connections using the same `X25519MLKEM768` group contribute just one unique identifier.
+The 0.2.3 demo above shows the older seven-layer layout and uses the full catalog size of 336. Since 0.2.4, PQSee uses 307 because it excludes 29 classical identifiers. A hundred connections using the same `X25519MLKEM768` group contribute just one unique identifier.
 
 The start time uses local time with a seasonal zone abbreviation such as CST or CDT. With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
 
@@ -122,7 +188,7 @@ The demo uses a local build on `lo0`. It combines local TLS and QUIC connections
 
 Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server signatures were classical. The two totals cover different sets of records.
 
-`WIRE` shows the first bytes of the latest handshake fields.
+`WIRE` shows algorithm headers. For a TLS key share, it shows only the group and key length.
 
 ### Share a community PQC adoption report (optional)
 

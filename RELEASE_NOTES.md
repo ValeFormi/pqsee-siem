@@ -1,3 +1,34 @@
+# PQSee 0.3.1
+
+## Interactive PQC dashboard
+
+Use `--live --tui --extended` with `analyze` or `capture` to follow PQC use in an 80×24 terminal. Try it with a recording you already have.
+
+```sh
+pqsee analyze capture.pcap --live --tui --extended --refresh 0.5
+```
+
+- Compare client offers with observed PQC use across four TCP/IP layers. The chart tracks the share of records using PQC on a fixed 0–100% scale.
+- Read recent events by local time, catalog type and algorithm. Hybrid entries show their classical and post-quantum components when known.
+- Press `c` to toggle the chart, `p` to freeze the display, `d` for details, `h` for header bytes, `s` to save a snapshot or `q` to finish.
+- TLS key share previews now show only the group and length. The key bytes stay out of the display.
+
+The printed live view also uses four layers. PQSee falls back to that view when terminal input or output is redirected. See the [dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.1/src/getting-started/README.md#interactive-dashboard) and [Verus verification scope](https://github.com/ncsa/pqsee/blob/v0.3.1/src/pqsee-rs/VERUS.md).
+
+## Download PQSee 0.3.1
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-0.3.1-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-0.3.1-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-0.3.1-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-0.3.1-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-0.3.1-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.1/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-0.3.1-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.1/pqsee-source.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.0
 
 ## A formally verified parser, native by default

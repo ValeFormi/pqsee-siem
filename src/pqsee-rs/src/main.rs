@@ -81,6 +81,9 @@ enum Command {
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
+        /// Show the four TCP/IP layers with a PQC chart and event log. Press c to toggle the chart, h for hex, ? for help and q to finish. Requires --live and falls back to printed output without a terminal
+        #[arg(long, requires = "live")]
+        tui: bool,
         /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
         #[arg(long, requires = "live")]
         system_info: bool,
@@ -130,6 +133,9 @@ enum Command {
         /// Show a live view: the PQC at each network layer, between clients and servers. With --interface, while capturing; with capture files, as a replay at the pace of their time stamps
         #[arg(long)]
         live: bool,
+        /// Show the four TCP/IP layers with a PQC chart and event log. Press c to toggle the chart, h for hex, ? for help and q to finish. Requires --live and falls back to printed output without a terminal
+        #[arg(long, requires = "live")]
+        tui: bool,
         /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
         #[arg(long, requires = "live")]
         system_info: bool,
@@ -267,6 +273,7 @@ fn main() -> ExitCode {
             packets,
             no_promiscuous,
             live: live_stats,
+            tui,
             system_info: _,
             community_pqc_adoption,
             refresh,
@@ -285,6 +292,7 @@ fn main() -> ExitCode {
                 promiscuous: !no_promiscuous,
                 stats,
                 output: String::new(),
+                tui,
             });
             let (input, output) = match (&live, input, output) {
                 (Some(_), Some(_), Some(_)) => usage_error("With --interface, give only the output directory."),
@@ -372,6 +380,7 @@ fn main() -> ExitCode {
                 let replay = live_stats.then(|| capture::Replay {
                     refresh,
                     speed,
+                    tui,
                     output: output.as_ref().map_or_else(|| "pqsee-results".to_string(), |path| path.display().to_string()),
                 });
                 let result = match &replay {
@@ -484,7 +493,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
             if !(speed.is_finite() && speed >= 0.0) {
                 usage_error("--speed takes 0 or a positive number.");
             }
@@ -501,12 +510,13 @@ fn main() -> ExitCode {
                         packets,
                         promiscuous: !no_promiscuous,
                         stats: live.then_some(refresh),
+                        tui,
                         output: output.display().to_string(),
                     };
                     capture::run_live_with_info(&config, &output, &options, info.as_ref())
                 }
                 None if live => {
-                    let replay = capture::Replay { refresh, speed, output: output.display().to_string() };
+                    let replay = capture::Replay { refresh, speed, tui, output: output.display().to_string() };
                     capture::run_replay_with_info(&inputs, &output, &options, &replay, info.as_ref())
                 }
                 None => capture::run(&inputs, &output, &options),
@@ -551,6 +561,20 @@ mod tests {
             let mut args = vec!["pqsee", "analyze", "-i", "auto"];
             if enabled { args.push("--community-pqc-adoption"); }
             assert!(matches!(Cli::try_parse_from(args).unwrap().command, Command::Analyze { community_pqc_adoption, .. } if community_pqc_adoption == enabled));
+        }
+    }
+
+    #[test]
+    fn tui_requires_live_and_defaults_off() {
+        for args in [vec!["pqsee", "analyze", "sample"], vec!["pqsee", "capture", "test.pcap", "-o", "out"]] {
+            let parse = |extra: &[&str]| Cli::try_parse_from(args.iter().chain(extra));
+            assert!(parse(&["--tui"]).is_err());
+            for (extra, expected) in [(vec!["--live"], false), (vec!["--live", "--tui"], true)] {
+                match parse(&extra).unwrap().command {
+                    Command::Analyze { tui, .. } | Command::Capture { tui, .. } => assert_eq!(tui, expected),
+                    _ => unreachable!(),
+                }
+            }
         }
     }
 

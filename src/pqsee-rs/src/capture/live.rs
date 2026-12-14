@@ -28,6 +28,8 @@ pub struct Config {
     pub stats: Option<f64>,
     /// The output directory as the user gave it, for the live statistics.
     pub output: String,
+    /// Show the interactive full-screen view instead of the printed one.
+    pub tui: bool,
 }
 
 /// Set by the first SIGINT or SIGTERM.
@@ -478,6 +480,12 @@ pub fn stop_on_signals() {
 /// True after the first SIGINT or SIGTERM.
 pub fn stopped() -> bool {
     STOP.load(Ordering::Relaxed)
+}
+
+/// Asks the capture or replay to end so the report is still written.
+/// The TUI quit key uses it; a signal handler sets the same flag.
+pub fn request_stop() {
+    STOP.store(true, Ordering::Relaxed);
 }
 
 /// The first SIGINT or SIGTERM ends the capture so that the report is still

@@ -482,7 +482,11 @@ impl Tls {
             let strip = |chain: Vec<ChainEntry>| chain.into_iter().map(|_| ChainEntry { certificate: None }).collect();
             (strip(s), strip(c))
         });
-        ctx.sink.write(Kind::Ssl, ctx.now, &line)
+        if self.transport == "quic" && !self.features.extended && ctx.sink.live_view() {
+            ctx.sink.write_plain_quic(ctx.now, line)
+        } else {
+            ctx.sink.write(Kind::Ssl, ctx.now, &line)
+        }
     }
 
     /// analyzer_violation_info: log the record as it stands; DPD then
@@ -1180,7 +1184,8 @@ impl Tls {
             40 | 51 => match msg_type {
                 1 => {
                     let n = c.u16()?;
-                    let mut list = Cursor::new(c.take(usize::from(n))?);
+                    let entries = c.take(usize::from(n))?;
+                    let mut list = Cursor::new(entries);
                     let mut groups = Vec::new();
                     let mut sizes = Vec::new();
                     while !list.is_empty() {
@@ -1191,10 +1196,16 @@ impl Tls {
                     }
                     // The first group that is not a GREASE value is the one the client prefers.
                     let grease = |group: &&u16| **group & 0x0f0f == 0x0a0a && **group >> 8 == **group & 0xff;
-                    if let Some(first) = groups.iter().find(|group| !grease(group)).filter(|_| is_client && ctx.sink.live_view()) {
+                    if let Some((index, first)) =
+                        groups.iter().enumerate().find(|(_, group)| !grease(group)).filter(|_| is_client && ctx.sink.live_view())
+                    {
                         let name = zeek_name(self.zeek, "GROUPS", u32::from(*first));
                         let source = Source::TlsKeyShare { quic: self.transport == "quic" };
-                        ctx.sink.wire(Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(*first)), name: &name, bytes: data });
+                        // Only the entry header (group and key length) goes to
+                        // the live view; the share itself is key material.
+                        let offset: usize = sizes[..index].iter().map(|n| 4 + usize::from(*n)).sum();
+                        let header = &entries[offset..(offset + 4).min(entries.len())];
+                        ctx.sink.wire(Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(*first)), name: &name, bytes: header });
                     }
                     if let Some(extra) = self.extra(ctx).filter(|_| is_client) {
                         extra.client_key_share_bytes = Some(sizes);
@@ -1225,7 +1236,10 @@ impl Tls {
                         if data.len() != 2 && ctx.sink.live_view() {
                             let name = zeek_name(zeek, "GROUPS", u32::from(group));
                             let source = Source::TlsKeyShare { quic: self.transport == "quic" };
-                            ctx.sink.wire(Wire { source, client: false, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: data });
+                            // Only the entry header (group and key length); the
+                            // share itself is key material and stays unshown.
+                            let header = &data[..data.len().min(4)];
+                            ctx.sink.wire(Wire { source, client: false, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: header });
                         }
                         self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(group)));
                         if let Some(extra) = self.extra(ctx) {

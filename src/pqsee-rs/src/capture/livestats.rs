@@ -11,8 +11,11 @@
 //! observations by layer. The right column lists algorithms or traffic
 //! details. The hexdump below shows the latest handshake fields.
 //!
-//! The view shows counts, algorithm names and the bytes of fields that name
-//! no peer: never an address, a host name, a certificate key or a signature.
+//! The view shows counts, algorithm names and the hex of the bytes that
+//! identify an algorithm: a TLS group and key length, an SSH algorithm
+//! name-list, a certificate signature-algorithm OID, the eight header
+//! bytes of an RRSIG. Never an address, a host name, key material, a
+//! certificate key, a signature, or any other payload.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{IsTerminal, Write};
@@ -22,9 +25,21 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use super::decode::Counters;
+use super::tui;
 use super::Kind;
 use crate::analyze::Proto;
 use crate::extended::{dnssec_name, LiveTally, Measure, Named};
+
+mod components;
+mod dashboard;
+
+const MAX_EVENTS: usize = 6; // Maximum number of visible PQC events.
+
+#[derive(Clone, Copy)]
+struct PqcEvent {
+    time: Option<jiff::Timestamp>,
+    name: &'static str,
+}
 
 /// One line of a layer.
 #[derive(Clone, Copy)]
@@ -43,35 +58,29 @@ enum Row {
     Interface,
 }
 
-/// The layers of the OSI model, top first, with the lines of each.
-/// TLS has no layer of its own in the model: the view lists it at layer 6,
-/// where the model places encryption, and counts the keys of its sessions at layer 5.
-const LAYERS: [(u8, &str, &[Row]); 7] = [
+/// TCP/IP combines OSI layers 7–5 in Application and 2–1 in Link.
+const APPLICATION: u8 = 4;
+const TRANSPORT: u8 = 3;
+const SESSION_KEYS: &str = "session keys";
+const LAYERS: [(u8, &str, &[Row]); 4] = [
     (
-        7,
+        APPLICATION,
         "APPLICATION",
         &[
+            Row::Algorithm("TLS key exchange", Measure::TlsGroup, Some(Measure::TlsGroupOffer)),
+            Row::Algorithm("TLS 1.2 signature", Measure::TlsServerSignature, Some(Measure::TlsSignatureOffer)),
+            Row::Algorithm("X.509 signature", Measure::CertSignature, None),
+            Row::Algorithm("X.509 public key", Measure::CertKey, None),
+            Row::Sessions,
             Row::Algorithm("SSH key exchange", Measure::SshKex, Some(Measure::SshKexClientOffer)),
             Row::Algorithm("SSH host key", Measure::SshHostKey, Some(Measure::SshHostKeyClientOffer)),
             Row::Algorithm("DNSSEC RRSIG", Measure::DnsSignature, None),
             Row::Algorithm("DNSSEC DNSKEY", Measure::DnsKey, None),
         ],
     ),
-    (
-        6,
-        "PRESENTATION",
-        &[
-            Row::Algorithm("TLS key exchange", Measure::TlsGroup, Some(Measure::TlsGroupOffer)),
-            Row::Algorithm("TLS 1.2 signature", Measure::TlsServerSignature, Some(Measure::TlsSignatureOffer)),
-            Row::Algorithm("X.509 signature", Measure::CertSignature, None),
-            Row::Algorithm("X.509 public key", Measure::CertKey, None),
-        ],
-    ),
-    (5, "SESSION", &[Row::Sessions]),
-    (4, "TRANSPORT", &[Row::Quic, Row::Tcp, Row::Udp]),
-    (3, "NETWORK", &[Row::Ipv4, Row::Ipv6]),
-    (2, "DATA LINK", &[Row::Link]),
-    (1, "PHYSICAL", &[Row::Interface]),
+    (TRANSPORT, "TRANSPORT", &[Row::Quic, Row::Tcp, Row::Udp]),
+    (2, "INTERNET", &[Row::Ipv4, Row::Ipv6]),
+    (1, "LINK", &[Row::Link, Row::Interface]),
 ];
 
 /// The measures of the line that goes to a file or a pipe, by section. With
@@ -95,7 +104,7 @@ const BAR_WIDTH: usize = 6;
 const TITLE_WIDTH: usize = 10;
 /// The width of the view when the terminal does not tell its own.
 const DEFAULT_WIDTH: usize = 110;
-/// The lines of the hexdump panel, the bytes on one line and the bytes kept of one field.
+/// The lines of the hexdump panel, the bytes on one line and the header bytes kept of one field.
 const WIRE_ROWS: usize = 9;
 const HEX_WIDTH: usize = 24;
 const WIRE_BYTES: usize = 2 * HEX_WIDTH;
@@ -114,6 +123,8 @@ pub struct Setup {
     /// The view replays capture files: capture seconds for each second of the
     /// replay, and 0 for a replay without pauses. `interface` then names the files.
     pub replay: Option<f64>,
+    /// Interactive full-screen view: keyboard control, alternate screen.
+    pub tui: bool,
 }
 
 /// The handshake field that a hexdump shows.
@@ -129,7 +140,18 @@ pub(crate) enum Source {
     DnsSignature,
 }
 
-/// The bytes of one handshake field, for the hexdump of the live view.
+impl Source {
+    fn layer(self) -> u8 {
+        match self {
+            Self::TlsKeyShare { quic: true } => TRANSPORT,
+            _ => APPLICATION,
+        }
+    }
+}
+
+/// The header bytes of one handshake field, for the hexdump of the live
+/// view: only bytes that identify an algorithm, never key material or
+/// payload. For a TLS key share that is the group and the key length.
 pub(crate) struct Wire<'a> {
     pub source: Source,
     /// True for a field that the client sent.
@@ -169,6 +191,7 @@ impl Tag {
 }
 
 /// One hexdump of the panel.
+#[derive(Clone)]
 struct Event {
     seconds: u64,
     source: Source,
@@ -177,19 +200,21 @@ struct Event {
     name: String,
     /// The length of the whole field.
     length: usize,
+    /// Header bytes that identify the algorithm; never key material or payload.
     bytes: Vec<u8>,
 }
 
 impl Event {
     fn caption(&self) -> String {
         let hello = if self.client { "ClientHello" } else { "ServerHello" };
-        match self.source {
-            Source::TlsKeyShare { quic: false } => format!("L6 TLS {hello} key_share"),
-            Source::TlsKeyShare { quic: true } => format!("L4 QUIC Initial, TLS {hello} key_share"),
-            Source::SshKexInit => format!("L7 SSH {} KEXINIT kex_algorithms", if self.client { "client" } else { "server" }),
-            Source::CertSignature => "L6 X.509 signatureAlgorithm".to_string(),
-            Source::DnsSignature => "L7 DNSSEC RRSIG type covered, algorithm, labels, TTL".to_string(),
-        }
+        let field = match self.source {
+            Source::TlsKeyShare { quic: false } => format!("TLS {hello} key_share"),
+            Source::TlsKeyShare { quic: true } => format!("QUIC Initial, TLS {hello} key_share"),
+            Source::SshKexInit => format!("SSH {} KEXINIT kex_algorithms", if self.client { "client" } else { "server" }),
+            Source::CertSignature => "X.509 signatureAlgorithm".to_string(),
+            Source::DnsSignature => "DNSSEC RRSIG type covered, algorithm, labels, TTL".to_string(),
+        };
+        format!("L{} {field}", self.source.layer())
     }
 }
 
@@ -325,6 +350,39 @@ const ASCII: Glyphs = Glyphs {
     dot: " | ",
 };
 
+/// The printed view and interactive dashboard share the same 39-column stack.
+fn layer_heading(number: u8, name: &str, gauge: Option<(&str, u64, u64)>, glyphs: &Glyphs) -> Line {
+    let horizontal = |n: usize| glyphs.horizontal.to_string().repeat(n);
+    // The title of the layer closes the box of the layer above it.
+    let (open, close) = if number == APPLICATION { glyphs.top } else { glyphs.middle };
+    let label = format!("{number} {name}");
+    let mut title = Line::of(Style::Info, format!("{open}{} ", glyphs.horizontal)).add(Style::Bold, label.clone());
+    match gauge {
+        Some((unit, part, all)) => {
+            let filled = if all == 0 { 0 } else { ((part as f64 / all as f64) * BAR_WIDTH as f64).round() as usize };
+            let fill = CENTER.saturating_sub(label.chars().count() + BAR_WIDTH + unit.len() + 15);
+            title = title
+                .add(Style::Info, format!(" {} ", horizontal(fill)))
+                .add(Style::Dim, format!("{unit} "))
+                .add(Style::Good, glyphs.full.to_string().repeat(filled))
+                .add(Style::Dim, glyphs.empty.to_string().repeat(BAR_WIDTH - filled))
+                .add(if part > 0 { Style::Good } else { Style::Plain }, format!(" {:>6} ", share(part, all)));
+        }
+        None => title = title.add(Style::Info, format!(" {}", horizontal(CENTER.saturating_sub(label.chars().count() + 5)))),
+    }
+    title.add(Style::Info, close.to_string())
+}
+
+fn measure_line(title: &str, share: &str, count: &str, style: Style, selected: bool, glyphs: &Glyphs) -> Line {
+    // Borrow the gap before the count for long ratios, keeping the edge fixed.
+    Line::of(Style::Info, glyphs.vertical.to_string())
+        .add(if selected { Style::Title } else { Style::Plain }, if selected { ">" } else { " " })
+        .add(if selected { Style::Bold } else { Style::Plain }, format!("{} ", fit(title, 17)))
+        .add(style, format!("{share:>6}"))
+        .add(Style::Plain, format!("{count:>11} "))
+        .add(Style::Info, glyphs.vertical.to_string())
+}
+
 /// One line of a layer, before it is drawn.
 struct Lane {
     client: Runs,
@@ -355,6 +413,8 @@ struct Counts {
     quic: [(u64, u64); 2],
     /// The latest handshake fields, one for each kind of field.
     wire: VecDeque<Event>,
+    // One event for each catalog match in use. Names refer to the built-in catalog.
+    pqc_events: VecDeque<PqcEvent>,
     /// Packets, bytes and time at the last update, for the rates.
     rate_from: Option<(u64, u64, f64)>,
     packet_rate: f64,
@@ -394,13 +454,16 @@ struct Screen {
     /// Standard error is a terminal: the view is redrawn in place.
     terminal: bool,
     color: bool,
+    /// The TUI alternate screen is showing the view.
+    alt: bool,
     /// Lines of the frame on the screen.
     drawn: usize,
     /// The last line written to a file or a pipe.
     last: String,
 }
 
-static SCREEN: Mutex<Screen> = Mutex::new(Screen { stats: None, terminal: false, color: false, drawn: 0, last: String::new() });
+static SCREEN: Mutex<Screen> =
+    Mutex::new(Screen { stats: None, terminal: false, color: false, alt: false, drawn: 0, last: String::new() });
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -509,7 +572,12 @@ impl Screen {
 pub fn message(text: &str) {
     let mut screen = lock(&SCREEN);
     if screen.stats.is_some() {
-        if screen.terminal {
+        if screen.alt {
+            // Leave the full-screen view so the message stays visible.
+            eprint!("\x1b[?25h\x1b[?1049l");
+            screen.alt = false;
+            screen.drawn = 0;
+        } else if screen.terminal {
             // Clear what the terminal echoed for Ctrl-C.
             eprint!("\r\x1b[2K");
         }
@@ -526,7 +594,11 @@ fn compact(n: u64) -> String {
         1_000..=9_999 => format!("{:.1}k", n as f64 / 1e3),
         10_000..=999_999 => format!("{:.0}k", n as f64 / 1e3),
         1_000_000..=9_999_999 => format!("{:.1}M", n as f64 / 1e6),
-        _ => format!("{:.0}M", n as f64 / 1e6),
+        10_000_000..=999_999_999 => format!("{:.0}M", n as f64 / 1e6),
+        1_000_000_000..=999_999_999_999 => format!("{:.0}G", n as f64 / 1e9),
+        1_000_000_000_000..=999_999_999_999_999 => format!("{:.0}T", n as f64 / 1e12),
+        1_000_000_000_000_000..=999_999_999_999_999_999 => format!("{:.0}P", n as f64 / 1e15),
+        _ => format!("{:.0}E", n as f64 / 1e18),
     }
 }
 
@@ -678,6 +750,14 @@ fn local_time(start: &jiff::Zoned) -> String {
     start.strftime("%Y-%m-%d %H:%M:%S %Z").to_string()
 }
 
+/// Shared by the printed lanes and the interactive measure table.
+struct Observation {
+    title: &'static str,
+    used: (u64, u64),
+    offer: Option<(u64, u64)>,
+    names: Vec<(String, u64, Tag)>,
+}
+
 impl LiveStats {
     pub fn new(setup: Setup) -> Arc<Self> {
         Self::with_info(setup, None)
@@ -716,7 +796,11 @@ impl LiveStats {
 
     /// The packet counters of the parser, after each packet.
     pub fn progress(&self, counters: &Counters, linktype: u32, tcp_connections: u64, quic_connections: u64) {
-        *lock(&self.traffic) = Traffic { counters: *counters, linktype, tcp_connections, quic_connections };
+        let mut t = lock(&self.traffic);
+        t.counters = *counters;
+        t.linktype = linktype;
+        t.tcp_connections = tcp_connections;
+        t.quic_connections = quic_connections;
     }
 
     /// Counts one log record. A record that does not parse is skipped.
@@ -733,6 +817,17 @@ impl LiveStats {
         let mut counts = lock(&self.counts);
         counts.records += 1;
         let found = counts.tally.record(proto, line.as_bytes());
+        if self.setup.tui && !found.is_empty() {
+            // Use the original log time even when a replay is accelerated.
+            let time = row.get("ts").and_then(|v| v.as_f64()).and_then(|ts| jiff::Timestamp::from_second(ts.floor() as i64).ok());
+            for (i, &(_, name)) in found.iter().enumerate() {
+                // A certificate can use the same algorithm for its key and signature.
+                if !found[..i].iter().any(|&(_, previous)| previous == name) {
+                    counts.pqc_events.push_front(PqcEvent { time, name });
+                    counts.pqc_events.truncate(MAX_EVENTS);
+                }
+            }
+        }
         // The name of the algorithm in use: the catalog's for a post-quantum one, else the record's.
         let mut seen: Vec<(Slot, String, Tag)> = Vec::new();
         let mut note = |measure: Measure, other: Option<String>| match (found.iter().find(|(m, _)| *m == measure), other) {
@@ -769,7 +864,7 @@ impl LiveStats {
         }
     }
 
-    /// Keeps the first bytes of one handshake field for the hexdump.
+    /// Keeps the header bytes of one handshake field for the hexdump.
     pub(crate) fn wire(&self, wire: Wire) {
         let seconds = self.seconds() as u64;
         let mut counts = lock(&self.counts);
@@ -802,8 +897,18 @@ impl LiveStats {
         };
         // One hexdump for each kind of field: the panel shows the variety, not the busiest protocol.
         counts.wire.retain(|event| event.source != wire.source);
-        let bytes = wire.bytes[..wire.bytes.len().min(WIRE_BYTES)].to_vec();
-        counts.wire.push_front(Event { seconds, source: wire.source, client: wire.client, tag, name, length: wire.bytes.len(), bytes });
+        // A key share contributes only its entry header (group and key
+        // length); the share bytes are key material. Callers already pass
+        // headers, and this cap keeps it so.
+        let (length, shown) = match wire.source {
+            Source::TlsKeyShare { .. } if wire.bytes.len() >= 4 => (
+                4 + usize::from(u16::from_be_bytes([wire.bytes[2], wire.bytes[3]])),
+                &wire.bytes[..4],
+            ),
+            Source::TlsKeyShare { .. } => (wire.bytes.len(), wire.bytes),
+            _ => (wire.bytes.len(), &wire.bytes[..wire.bytes.len().min(WIRE_BYTES)]),
+        };
+        counts.wire.push_front(Event { seconds, source: wire.source, client: wire.client, tag, name, length, bytes: shown.to_vec() });
     }
 
     /// Whether the view has the line: some lines need the extended logs.
@@ -815,8 +920,7 @@ impl LiveStats {
         }
     }
 
-    /// One line of a layer from the counts.
-    fn lane(&self, row: Row, counts: &Counts, traffic: &Traffic, room: usize, dot: &str) -> Lane {
+    fn observation(&self, row: Row, counts: &Counts) -> Option<Observation> {
         let coverage = |measure: Measure| {
             let coverage = counts.tally.coverage(measure);
             (coverage.pqc, coverage.with_value)
@@ -827,23 +931,8 @@ impl LiveStats {
             names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
             names
         };
-        // A line of algorithms: the share of the records with a post-quantum one.
-        let algorithms = |title: &str, used: (u64, u64), offer: Option<(u64, u64)>, names: Vec<(String, u64, Tag)>| {
-            let client = offered(offer.filter(|_| self.setup.extended).unwrap_or((0, 0)));
-            let server = match tagged(&names, room) {
-                runs if runs.is_empty() => vec![(Style::Dim, "no record yet".to_string())],
-                runs => runs,
-            };
-            let share_style = if used.0 > 0 { Style::Good } else { Style::Plain };
-            let count = format!("{}/{}", compact(used.0), compact(used.1));
-            Lane { client, title: title.to_string(), share: share(used.0, used.1), count, server, share_style }
-        };
-        // A line of traffic: the share of the packets that have the protocol.
-        let packets = traffic.counters.packets;
-        let carried = |title: String, part: u64, detail: String| {
-            let share = if matches!(row, Row::Tcp | Row::Udp) { share(part, packets) } else { String::new() };
-            let count = format!("{}/{}", compact(part), compact(packets));
-            Lane { client: Runs::new(), title, share, count, server: vec![(Style::Plain, detail)], share_style: Style::Plain }
+        let algorithms = |title, used, offer: Option<(u64, u64)>, names| {
+            Some(Observation { title, used, offer: offer.filter(|_| self.setup.extended), names })
         };
         match row {
             Row::Algorithm(title, used, offer) => algorithms(title, coverage(used), offer.map(coverage), names(Slot::Measure(used))),
@@ -861,9 +950,33 @@ impl LiveStats {
                     }
                 }
                 let offer = (tls_offer.0 + ssh_offer.0, tls_offer.1 + ssh_offer.1);
-                algorithms("session keys", (tls.0 + ssh.0, tls.1 + ssh.1), Some(offer), sessions)
+                algorithms(SESSION_KEYS, (tls.0 + ssh.0, tls.1 + ssh.1), Some(offer), sessions)
             }
             Row::Quic => algorithms("QUIC key exchange", counts.quic[0], Some(counts.quic[1]), names(Slot::Quic)),
+            _ => None,
+        }
+    }
+
+    fn lane(&self, row: Row, counts: &Counts, traffic: &Traffic, room: usize, dot: &str) -> Lane {
+        if let Some(Observation { title, used, offer, names }) = self.observation(row, counts) {
+            let client = offered(offer.unwrap_or((0, 0)));
+            let server = match tagged(&names, room) {
+                runs if runs.is_empty() => vec![(Style::Dim, "no record yet".to_string())],
+                runs => runs,
+            };
+            let share_style = if used.0 > 0 { Style::Good } else { Style::Plain };
+            let count = format!("{}/{}", compact(used.0), compact(used.1));
+            return Lane { client, title: title.to_string(), share: share(used.0, used.1), count, server, share_style };
+        }
+        // A line of traffic: the share of the packets that have the protocol.
+        let packets = traffic.counters.packets;
+        let carried = |title: String, part: u64, detail: String| {
+            let share = if matches!(row, Row::Tcp | Row::Udp) { share(part, packets) } else { String::new() };
+            let count = format!("{}/{}", compact(part), compact(packets));
+            Lane { client: Runs::new(), title, share, count, server: vec![(Style::Plain, detail)], share_style: Style::Plain }
+        };
+        match row {
+            Row::Algorithm(..) | Row::Sessions | Row::Quic => unreachable!(),
             Row::Tcp => {
                 let detail = format!("{}{dot}{}", plural(traffic.counters.tcp, "segment"), plural(traffic.tcp_connections, "connection"));
                 carried("TCP packets".to_string(), traffic.counters.tcp, detail)
@@ -905,20 +1018,22 @@ impl LiveStats {
         };
         let (tls, ssh) = (coverage(Measure::TlsGroup), coverage(Measure::SshKex));
         match layer {
-            7 => Some(("kex", ssh.0, ssh.1)),
-            6 => Some(("kex", tls.0, tls.1)),
-            5 => Some(("kex", tls.0 + ssh.0, tls.1 + ssh.1)),
-            4 if self.setup.extended => Some(("QUIC", counts.quic[0].0, counts.quic[0].1)),
+            APPLICATION => Some(("kex", tls.0 + ssh.0, tls.1 + ssh.1)),
+            TRANSPORT if self.setup.extended => Some(("QUIC", counts.quic[0].0, counts.quic[0].1)),
             _ => None,
         }
     }
 
-    /// The view: at most `rows` lines of at most `width` columns.
-    fn frame(&self, width: usize, rows: usize, utf8: bool) -> Vec<Line> {
-        let glyphs = if utf8 { &UTF8 } else { &ASCII };
-        let traffic = *lock(&self.traffic);
-        let mut counts = lock(&self.counts);
-        let now = self.seconds();
+    fn stop_condition(&self) -> String {
+        match (self.setup.seconds, self.setup.packets) {
+            (Some(seconds), Some(packets)) => format!("{seconds} s or {} packets", grouped(packets)),
+            (Some(seconds), None) => format!("{seconds} s"),
+            (None, Some(packets)) => format!("{} packets", grouped(packets)),
+            (None, None) => "Ctrl-C".to_string(),
+        }
+    }
+
+    fn update_rates(counts: &mut Counts, traffic: &Traffic, now: f64) {
         let (packets, bytes) = (traffic.counters.packets, traffic.counters.bytes);
         // The rates since the update before this one.
         match counts.rate_from {
@@ -931,6 +1046,16 @@ impl LiveStats {
             None => counts.rate_from = Some((packets, bytes, now)),
             _ => {}
         }
+    }
+
+    /// The view: at most `rows` lines of at most `width` columns.
+    fn frame(&self, width: usize, rows: usize, utf8: bool) -> Vec<Line> {
+        let glyphs = if utf8 { &UTF8 } else { &ASCII };
+        let traffic = *lock(&self.traffic);
+        let mut counts = lock(&self.counts);
+        let now = self.seconds();
+        let packets = traffic.counters.packets;
+        Self::update_rates(&mut counts, &traffic, now);
         let counts = &*counts;
         let separator = || Line::of(Style::Dim, glyphs.rule.repeat(width));
         let room = width.saturating_sub(LEFT + CENTER + 3);
@@ -940,7 +1065,7 @@ impl LiveStats {
             .add(Style::Plain, format!("{}{} {}", glyphs.dot, if self.setup.replay.is_some() { "replay of" } else { "post-quantum cryptography on" }, self.setup.interface))
             .add(Style::Dim, format!("{0}{1}{0}{2}", glyphs.dot, plural(packets, "packet"), plural(counts.records, "record")));
         let right = format!("{} {}", clock(now as u64), if self.setup.replay.is_some() { "capture time" } else { "elapsed" });
-        let gap = width.saturating_sub(left.len() + right.chars().count()).max(2);
+        let gap = width.saturating_sub(left.len() + right.chars().count()).max(1);
         lines.push(left.add(Style::Plain, " ".repeat(gap)).add(Style::Bold, right));
         let (unique, accumulated) = counts.tally.pqc_totals();
         lines.push(
@@ -953,42 +1078,22 @@ impl LiveStats {
         );
         lines.push(
             Line::of(Style::Bold, fit("Client offers", LEFT))
-                .add(Style::Dim, format!("  {} {:>6} {:>10}  ", fit("layer and measure", 17), "share", "part/all"))
+                .add(Style::Dim, format!("  {} {:>6} {:>10}  ", fit("TCP/IP layers", 17), "share", "part/all"))
                 .add(Style::Bold, "   Server Accepted Algo"),
         );
 
         let horizontal = |n: usize| glyphs.horizontal.to_string().repeat(n);
-        for (index, (number, name, rows)) in LAYERS.iter().enumerate() {
-            // The title of the layer closes the box of the layer above it.
-            let (open, close) = if index == 0 { glyphs.top } else { glyphs.middle };
-            let label = format!("{number} {name}");
-            let mut title = Line::of(Style::Plain, " ".repeat(LEFT)).add(Style::Info, format!("{open}{} ", glyphs.horizontal)).add(Style::Bold, label.clone());
-            match self.gauge(*number, counts) {
-                Some((unit, part, all)) => {
-                    let filled = if all == 0 { 0 } else { ((part as f64 / all as f64) * BAR_WIDTH as f64).round() as usize };
-                    let fill = CENTER.saturating_sub(label.chars().count() + BAR_WIDTH + unit.len() + 15);
-                    title = title
-                        .add(Style::Info, format!(" {} ", horizontal(fill)))
-                        .add(Style::Dim, format!("{unit} "))
-                        .add(Style::Good, glyphs.full.to_string().repeat(filled))
-                        .add(Style::Dim, glyphs.empty.to_string().repeat(BAR_WIDTH - filled))
-                        .add(if part > 0 { Style::Good } else { Style::Plain }, format!(" {:>6} ", share(part, all)));
-                }
-                None => title = title.add(Style::Info, format!(" {}", horizontal(CENTER.saturating_sub(label.chars().count() + 5)))),
-            }
-            lines.push(title.add(Style::Info, close.to_string()));
+        for (number, name, rows) in LAYERS.iter() {
+            let mut title = Line::of(Style::Plain, " ".repeat(LEFT));
+            title.0.extend(layer_heading(*number, name, self.gauge(*number, counts), glyphs).0);
+            lines.push(title);
             for row in rows.iter().copied().filter(|row| self.has(*row)) {
                 let lane = self.lane(row, counts, &traffic, room, glyphs.dot);
                 let client = Line(lane.client);
                 let gap = LEFT.saturating_sub(client.len());
-                let mut line = client
-                    .add(Style::Plain, " ".repeat(gap))
-                    .add(Style::Info, glyphs.vertical.to_string())
-                    .add(Style::Plain, format!(" {} ", fit(&lane.title, 17)))
-                    .add(lane.share_style, format!("{:>6}", lane.share))
-                    .add(Style::Plain, format!(" {:>10} ", lane.count))
-                    .add(Style::Info, glyphs.vertical.to_string())
-                    .add(Style::Plain, "   ");
+                let mut line = client.add(Style::Plain, " ".repeat(gap));
+                line.0.extend(measure_line(&lane.title, &lane.share, &lane.count, lane.share_style, false, glyphs).0);
+                line = line.add(Style::Plain, "   ");
                 line.0.extend(lane.server);
                 lines.push(line);
             }
@@ -998,7 +1103,7 @@ impl LiveStats {
             Line::of(Style::Title, fit("WIRE", TITLE_WIDTH))
                 .add(Style::Dim, fit("latest fields", LEFT - TITLE_WIDTH))
                 .add(Style::Info, format!("{}{}{}", glyphs.bottom.0, horizontal(CENTER - 2), glyphs.bottom.1))
-                .add(Style::Dim, "   first bytes as they were captured"),
+                .add(Style::Dim, "   hex of algorithm headers only, no keys or payload"),
         );
         let mut panel: Vec<Line> = Vec::new();
         for event in &counts.wire {
@@ -1025,12 +1130,7 @@ impl LiveStats {
         lines.extend(panel);
         lines.push(separator());
 
-        let stop = match (self.setup.seconds, self.setup.packets) {
-            (Some(seconds), Some(packets)) => format!("{seconds} s or {} packets", grouped(packets)),
-            (Some(seconds), None) => format!("{seconds} s"),
-            (None, Some(packets)) => format!("{} packets", grouped(packets)),
-            (None, None) => "Ctrl-C".to_string(),
-        };
+        let stop = self.stop_condition();
         let dim = |value| vec![(Style::Dim, value)];
         let mut settings = vec![
             vec![(Style::Dim, "PQC catalog ".into()), (Style::Bold, counts.tally.pqc_catalog_entries().to_string()), (Style::Dim, " identifiers".into())],
@@ -1046,7 +1146,6 @@ impl LiveStats {
         settings.push(dim(format!("output {}", self.setup.output)));
         settings.push(dim(format!("unlisted identifiers that may be PQC {}", counts.tally.unlisted())));
         lines.extend(wrapped("Settings", settings, glyphs.dot, width));
-
         // Reserve space even when the terminal cannot show the full hexdump.
         if let Some(info) = &self.system {
             let footer = info.rows(traffic.counters.tcp, traffic.counters.udp);
@@ -1093,18 +1192,38 @@ impl LiveStats {
 pub struct Display {
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    /// Full-screen mode was entered and must be left on drop.
+    alt: bool,
+    /// Restores the terminal input mode on drop. The key reader thread is
+    /// detached: it blocks on stdin and ends with the process.
+    _raw: Option<tui::RawMode>,
 }
 
 impl Display {
     /// Prints the statistics every `interval` until it is dropped or a message ends the view.
-    pub fn start(stats: Arc<LiveStats>, interval: Duration) -> Display {
+    /// With `--tui` on a terminal, the view is full-screen and interactive
+    /// instead; without a terminal it falls back to the printed lines.
+    pub fn start(stats: Arc<LiveStats>, _interval: Duration) -> Display {
         let terminal = std::io::stderr().is_terminal();
         let color = terminal && std::env::var_os("NO_COLOR").is_none() && std::env::var("TERM").map_or(true, |term| term != "dumb");
-        *lock(&SCREEN) = Screen { stats: Some(stats), terminal, color, drawn: 0, last: String::new() };
+        let tui_active = stats.setup.tui && terminal && std::io::stdin().is_terminal();
+        if stats.setup.tui && !tui_active {
+            eprintln!("--tui needs a terminal; showing the printed live view instead.");
+        }
+        let mut raw = None;
+        if tui_active {
+            eprint!("\x1b[?1049h\x1b[?25l");
+            raw = Some(tui::RawMode::enter());
+        }
+        *lock(&SCREEN) = Screen { stats: Some(Arc::clone(&stats)), terminal, color, alt: tui_active, drawn: 0, last: String::new() };
+        let keys = tui_active.then(tui::spawn_keys);
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = Arc::clone(&stop);
         let thread = thread::spawn(move || {
-            let mut next = Instant::now();
+            if let Some(keys) = keys {
+                dashboard::run(&stats, &stopped, keys);
+                return;
+            }
             while !stopped.load(Ordering::Relaxed) {
                 {
                     let mut screen = lock(&SCREEN);
@@ -1113,14 +1232,13 @@ impl Display {
                     }
                     screen.draw();
                 }
-                // Sleep in short steps so that a stop is noticed soon.
-                next += interval;
-                while Instant::now() < next && !stopped.load(Ordering::Relaxed) {
-                    thread::sleep(Duration::from_millis(50).min(next.saturating_duration_since(Instant::now())));
+                let deadline = Instant::now() + Duration::from_secs_f64(stats.setup.refresh.clamp(0.1, 3600.0));
+                while Instant::now() < deadline && !stopped.load(Ordering::Relaxed) {
+                    thread::sleep(Duration::from_millis(50).min(deadline.saturating_duration_since(Instant::now())));
                 }
             }
         });
-        Display { stop, thread: Some(thread) }
+        Display { stop, thread: Some(thread), alt: tui_active, _raw: raw }
     }
 }
 
@@ -1130,7 +1248,14 @@ impl Drop for Display {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-        lock(&SCREEN).stats = None;
+        {
+            let mut screen = lock(&SCREEN);
+            screen.stats = None;
+            screen.alt = false;
+        }
+        if self.alt {
+            eprint!("\x1b[?25h\x1b[?1049l");
+        }
     }
 }
 
@@ -1138,7 +1263,7 @@ impl Drop for Display {
 mod tests {
     use super::*;
 
-    fn stats(extended: bool) -> Arc<LiveStats> {
+    pub(super) fn stats(extended: bool) -> Arc<LiveStats> {
         LiveStats::new(Setup {
             interface: "test0".to_string(),
             promiscuous: true,
@@ -1148,6 +1273,7 @@ mod tests {
             extended,
             output: "out".to_string(),
             replay: None,
+            tui: false,
         })
     }
 
@@ -1168,11 +1294,11 @@ mod tests {
         assert!(footer[1].contains("test0 | TCP 4000 segments | UDP 150 datagrams"));
     }
 
-    fn counters(packets: u64, tcp: u64, udp: u64, ipv4: u64, ipv6: u64) -> Counters {
+    pub(super) fn counters(packets: u64, tcp: u64, udp: u64, ipv4: u64, ipv6: u64) -> Counters {
         Counters { packets, bytes: 1000 * packets, tcp, udp, ipv4, ipv6, ..Counters::default() }
     }
 
-    fn fill(stats: &LiveStats) {
+    pub(super) fn fill(stats: &LiveStats) {
         stats.progress(&counters(4200, 4000, 150, 3000, 1180), 1, 12, 2);
         stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","established":true,"pqsee.transport":"tcp","client_curves":[4588,29]}"#);
         stats.record(Kind::Ssl, r#"{"curve":"x25519","pqsee.transport":"quic","client_curves":[29,23]}"#);
@@ -1213,13 +1339,12 @@ mod tests {
         let find = |start: &str| text.iter().find(|line| line.contains(start)).unwrap_or_else(|| panic!("{start}: {text:#?}")).clone();
         assert!(text[0].starts_with("PQSee ") && text[0].contains("on test0 · 4,200 packets · 10 records") && text[0].ends_with("00:00:00 elapsed"));
         assert!(text[2].starts_with("Client offers") && text[2].ends_with("Server Accepted Algo"), "{}", text[2]);
-        // The seven layers, top first, each with its share.
         let titles: Vec<&String> = text.iter().filter(|line| line.trim_start().starts_with(['┏', '┣'])).collect();
-        let names: Vec<&str> = ["7 APPLICATION", "6 PRESENTATION", "5 SESSION", "4 TRANSPORT", "3 NETWORK", "2 DATA LINK", "1 PHYSICAL"].to_vec();
-        assert_eq!(titles.len(), 7);
-        assert!(titles.iter().zip(&names).all(|(title, name)| title.contains(name)), "{titles:#?}");
-        assert!(titles[0].ends_with("kex ██████ 100.0% ┓") && titles[1].ends_with("kex ███░░░  50.0% ┫") && titles[2].ends_with("kex ████░░  66.7% ┫"), "{titles:#?}");
-        assert!(titles[3].ends_with("QUIC ░░░░░░   0.0% ┫") && titles[4..].iter().all(|line| !line.contains('%')), "{titles:#?}");
+        let names = ["4 APPLICATION", "3 TRANSPORT", "2 INTERNET", "1 LINK"];
+        assert_eq!(titles.len(), names.len());
+        assert!(titles.iter().zip(names).all(|(title, name)| title.contains(name)), "{titles:#?}");
+        assert!(titles[0].ends_with("kex ████░░  66.7% ┓"), "{titles:#?}");
+        assert!(titles[1].ends_with("QUIC ░░░░░░   0.0% ┫") && titles[2..].iter().all(|line| !line.contains('%')), "{titles:#?}");
         // A line: what the clients offer, the layer, what the servers select.
         assert_eq!(find("TLS key exchange"), "PQC offered 1/2        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1");
         assert!(find("SSH key exchange").ends_with("100.0%        1/1 ┃   [pqc] mlkem768x25519-sha256 1"));
@@ -1285,17 +1410,44 @@ mod tests {
     }
 
     #[test]
+    fn plain_quic_records_keep_their_layer_without_changing_the_archive() {
+        use crate::capture::{json::JsonLine, writer::HourlyWriter, Sink};
+        use std::io::Read;
+
+        let view = stats(false);
+        let dir = tempfile::tempdir().unwrap();
+        let mut sink = Sink {
+            zeek: Default::default(),
+            local: Vec::new(),
+            writer: HourlyWriter::new(dir.path()),
+            known_certs: HashMap::new(),
+            summary: Default::default(),
+            live: Some(view.clone()),
+        };
+        let mut line = JsonLine::new();
+        line.str("curve", "X25519MLKEM768");
+        sink.write_plain_quic(0.0, line).unwrap();
+        let kinds = lock(&view.counts).tally.pqc_distribution();
+        assert_eq!(kinds["hybrid-kem"].used, 1);
+        assert_eq!(sink.writer.finish().unwrap(), 1);
+        let file = std::fs::read_dir(dir.path().join("1970-01-01")).unwrap().next().unwrap().unwrap();
+        let mut saved = String::new();
+        flate2::read::GzDecoder::new(std::fs::File::open(file.path()).unwrap()).read_to_string(&mut saved).unwrap();
+        assert_eq!(saved.trim_end(), r#"{"curve":"X25519MLKEM768"}"#);
+    }
+
+    #[test]
     fn transport_gauge_uses_quic_server_selections() {
         let view = stats(true);
         fill(&view);
         view.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(0x11ec), name: "X25519MLKEM768", bytes: &[] });
         let text = view.text(110);
-        let title = text.iter().find(|line| line.contains("4 TRANSPORT")).unwrap();
+        let title = text.iter().find(|line| line.contains("3 TRANSPORT")).unwrap();
         let row = text.iter().find(|line| line.contains("QUIC key exchange")).unwrap();
         assert!(title.ends_with("QUIC ███░░░  50.0% ┫"), "{title}");
         assert!(row.starts_with("PQC offered 0/1") && row.contains("50.0%        1/2"), "{row}");
         assert_eq!(title.chars().count(), LEFT + CENTER);
-        assert!(!stats(false).text(110).iter().any(|line| line.contains("QUIC key exchange") || (line.contains("4 TRANSPORT") && line.contains("QUIC"))));
+        assert!(!stats(false).text(110).iter().any(|line| line.contains("QUIC key exchange") || (line.contains("3 TRANSPORT") && line.contains("QUIC"))));
     }
 
     #[test]
@@ -1327,22 +1479,29 @@ mod tests {
         fill(&stats);
         let text = stats.text(110);
         // The latest field comes first; the TLS key share of three lines has room after the shorter fields.
-        assert_eq!(text[wire + 1], "00:00:00 L7 DNSSEC RRSIG type covered, algorithm, labels, TTL  [classical] ECDSAP256SHA256 (13)  8 bytes");
+        assert_eq!(text[wire + 1], "00:00:00 L4 DNSSEC RRSIG type covered, algorithm, labels, TTL  [classical] ECDSAP256SHA256 (13)  8 bytes");
         assert!(text[wire + 2].starts_with("  0000  00 01 0d 02 00 00 01 2c ") && text[wire + 2].ends_with("│.......,                │"), "{}", text[wire + 2]);
-        assert_eq!(text[wire + 3], "00:00:00 L6 X.509 signatureAlgorithm  [classical] ecdsa-with-SHA256 (1.2.840.10045.4.3.2)  12 bytes");
+        assert_eq!(text[wire + 3], "00:00:00 L4 X.509 signatureAlgorithm  [classical] ecdsa-with-SHA256 (1.2.840.10045.4.3.2)  12 bytes");
         assert!(text[wire + 4].starts_with("  0000  30 0a 06 08 2a 86 48 ce 3d 04 03 02 "));
-        assert_eq!(text[wire + 5], "00:00:00 L7 SSH client KEXINIT kex_algorithms  [pqc] mlkem768x25519-sha256  50 bytes");
+        assert_eq!(text[wire + 5], "00:00:00 L4 SSH client KEXINIT kex_algorithms  [pqc] mlkem768x25519-sha256  50 bytes");
         assert_eq!(text[wire + 6], "  0000  6d 6c 6b 65 6d 37 36 38 78 32 35 35  31 39 2d 73 68 61 32 35 36 2c 63 75  │mlkem768x25519-sha256,cu│");
-        assert!(text[wire + 7].starts_with("  0018  72 76 65 ") && text[wire + 8].is_empty() && text[wire + 9].is_empty() && text[wire + 10].starts_with('─'), "{text:#?}");
+        assert!(text[wire + 7].starts_with("  0018  72 76 65 "), "{}", text[wire + 7]);
+        // The TLS key share fits now that its dump is the one header row:
+        // group and key length from the header, none of the share bytes.
+        assert!(text[wire + 8].contains("L4 TLS ServerHello key_share") && text[wire + 8].contains("X25519MLKEM768 (0x11ec)"), "{}", text[wire + 8]);
+        assert!(text[wire + 9].starts_with("  0000  11 ec 04 60 ") && text[wire + 10].starts_with('─'), "{text:#?}");
         // A new field takes the place of the last field of its kind.
         let share: Vec<u8> = [0x00, 0x1d, 0x00, 0x20].into_iter().chain(1..=32).collect();
         for _ in 0..2 {
             stats.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(29), name: "x25519", bytes: &share });
         }
         let text = stats.text(110);
-        assert_eq!(text[wire + 1], "00:00:00 L4 QUIC Initial, TLS ServerHello key_share  [classical] x25519 (0x001d)  36 bytes");
-        assert!(text[wire + 2].starts_with("  0000  00 1d 00 20 01 02 ") && text[wire + 3].starts_with("  0018  15 16 "), "{text:#?}");
-        assert!(text[wire + 4].contains("L7 DNSSEC") && text.iter().filter(|line| line.contains("QUIC Initial")).count() == 1, "{text:#?}");
+        assert_eq!(text[wire + 1], "00:00:00 L3 QUIC Initial, TLS ServerHello key_share  [classical] x25519 (0x001d)  36 bytes");
+        // A key share dumps only its entry header (group and key length):
+        // one hex row, and none of the share bytes that follow it.
+        assert!(text[wire + 2].starts_with("  0000  00 1d 00 20 "), "{}", text[wire + 2]);
+        assert!(text[wire + 3].contains("L4 DNSSEC") && text.iter().filter(|line| line.contains("QUIC Initial")).count() == 1, "{text:#?}");
+        assert!(!text[wire + 2].contains("01 02"), "{}", text[wire + 2]);
     }
 
     #[test]
@@ -1353,12 +1512,12 @@ mod tests {
         let text = plain.text(110);
         assert!(!text.iter().any(|line| line.contains("┃ DNSSEC") || line.contains("QUIC key") || line.contains("TLS 1.2")), "{text:#?}");
         assert!(text.iter().any(|line| line.starts_with("                       ┃ TLS key exchange   50.0%")), "{text:#?}");
-        assert_eq!(text.len(), 3 + 7 + 12 + 1 + WIRE_ROWS + 1 + 2);
-        assert_eq!(stats(true).text(110).len(), 3 + 7 + 16 + 1 + WIRE_ROWS + 1 + 2);
+        assert_eq!(text.len(), 3 + LAYERS.len() + 12 + 1 + WIRE_ROWS + 1 + 2);
+        assert_eq!(stats(true).text(110).len(), 3 + LAYERS.len() + 16 + 1 + WIRE_ROWS + 1 + 2);
         // A short terminal keeps the top of the view.
         let short = plain.frame(60, 6, false);
         assert_eq!(short.len(), 6);
-        assert!(short[4].render(60, false).contains("| SSH key exchange  100.0%"), "{}", short[4].render(60, false));
+        assert!(short[4].render(60, false).contains("| TLS key exchange   50.0%"), "{}", short[4].render(60, false));
         // Many algorithms: the line names those that fit and counts the rest.
         let many = stats(true);
         for curve in ["X25519MLKEM768", "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "MLKEM512", "MLKEM768", "MLKEM1024", "x25519", "secp256r1"] {
@@ -1380,6 +1539,7 @@ mod tests {
             extended: false,
             output: "out".to_string(),
             replay: Some(4.0),
+            tui: false,
         });
         fill(&replay);
         replay.clock(75.4);
