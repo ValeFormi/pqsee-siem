@@ -1,3 +1,4 @@
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 //! Framing of one TLS Handshake message (RFC 8446 §4).
 //!
 //! From the crate root, run `verus --crate-type lib src/capture/handshake.rs`
@@ -74,40 +75,29 @@ verus! {
             }
         }
     }
-
-    /// The number of leading bytes of `bytes` that form whole handshake
-    /// messages: the drain point for a buffered stream whose callers have
-    /// processed each whole message in order.
-    pub fn consumed(bytes: &[u8]) -> (ret: usize)
-        ensures ret as int == scan_from(bytes@, 0) && ret <= bytes.len(),
-    {
-        let mut at = 0usize;
-        while bytes.len() - at >= 4
-            invariant at <= bytes.len() && scan_from(bytes@, at as int) == scan_from(bytes@, 0),
-            decreases bytes.len() - at,
-        {
-            let size = 4 + bytes[at + 1] as usize * 65536
-                + bytes[at + 2] as usize * 256 + bytes[at + 3] as usize;
-            assert(size as int == frame_size(bytes@.subrange(at as int, bytes.len() as int)));
-            if size > bytes.len() - at {
-                assert(scan_from(bytes@, at as int) == at as int);
-                return at;
-            }
-            at += size;
-        }
-        assert(scan_from(bytes@, at as int) == at as int);
-        at
-    }
 }
 
-#[cfg(not(verus_keep_ghost))]
+/// The number of leading bytes of `bytes` that form whole handshake
+/// messages: the drain point for a buffered stream whose callers have
+/// processed each whole message in order.
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures ret as int == scan_from(bytes@, 0) && ret <= bytes.len(),
+))]
 pub fn consumed(bytes: &[u8]) -> usize {
     let mut at = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant at <= bytes.len() && scan_from(bytes@, at as int) == scan_from(bytes@, 0),
+        decreases bytes.len() - at,
+    ))]
     while bytes.len() - at >= 4 {
         let size = 4
             + bytes[at + 1] as usize * 65536
             + bytes[at + 2] as usize * 256
             + bytes[at + 3] as usize;
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(size as int == frame_size(bytes@.subrange(at as int, bytes.len() as int)));
+        }
         if size > bytes.len() - at {
             return at;
         }

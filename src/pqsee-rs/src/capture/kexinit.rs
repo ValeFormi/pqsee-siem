@@ -1,3 +1,4 @@
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 //! Layout of an SSH KEXINIT message body (RFC 4253 §7.1) and of the
 //! comma-separated name-lists inside it (§4.2).
 //!
@@ -137,39 +138,26 @@ pub fn kexinit_ranges(
     Some((r0, r1, r2, r3, r4, r5, r6, r7))
 }
 
-#[cfg(verus_keep_ghost)]
-verus! {
-    /// One step of a name-list split (§4.2): the first comma in `bytes`
-    /// ends a name. Returns the name's end offset and, when a comma was
-    /// found, the offset just past it where the next name starts.
-    pub fn next_name(bytes: &[u8]) -> (ret: (usize, Option<usize>))
-        ensures
-            ret.0 <= bytes.len(),
-            forall|i: int| 0 <= i && i < ret.0 ==> bytes@[i] != b',',
-            match ret.1 {
-                None => ret.0 >= bytes.len(),
-                Some(n) => ret.0 < bytes.len()
-                    && bytes@[ret.0 as int] == b','
-                    && n == ret.0 + 1usize,
-            },
-    {
-        let mut at = 0usize;
-        while at < bytes.len()
-            invariant at <= bytes.len() && (forall|i: int| 0 <= i && i < at ==> bytes@[i] != b','),
-            decreases bytes.len() - at,
-        {
-            if bytes[at] == b',' {
-                return (at, Some(at + 1));
-            }
-            at += 1;
-        }
-        (bytes.len(), None)
-    }
-}
-
-#[cfg(not(verus_keep_ghost))]
+/// One step of a name-list split (§4.2): the first comma in `bytes`
+/// ends a name. Returns the name's end offset and, when a comma was
+/// found, the offset just past it where the next name starts.
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        ret.0 <= bytes.len(),
+        forall|i: int| 0 <= i && i < ret.0 ==> bytes@[i] != b',',
+        match ret.1 {
+            None => ret.0 >= bytes.len(),
+            Some(n) => ret.0 < bytes.len()
+                && bytes@[ret.0 as int] == b','
+                && n == ret.0 + 1usize,
+        },
+))]
 pub fn next_name(bytes: &[u8]) -> (usize, Option<usize>) {
     let mut at = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant at <= bytes.len() && (forall|i: int| 0 <= i && i < at ==> bytes@[i] != b','),
+        decreases bytes.len() - at,
+    ))]
     while at < bytes.len() {
         if bytes[at] == b',' {
             return (at, Some(at + 1));

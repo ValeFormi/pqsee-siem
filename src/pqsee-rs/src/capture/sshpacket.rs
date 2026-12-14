@@ -67,7 +67,9 @@ pub fn declared_total(bytes: &[u8], cap: Option<u32>) -> Option<u64> {
 }
 
 /// Split a complete packet (without its length field) into its padding
-/// length, message number, and payload length. `None` when the packet is
+/// length, message number, and the length of the payload after the message
+/// number. RFC 4253 §6 counts the message number as the first payload
+/// byte, so that length is the RFC's payload length minus one. `None` when the packet is
 /// too short or the padding overruns it, which the caller reports as a
 /// malformed packet, as `ssh.rs` did with its wrapping subtraction.
 #[cfg_attr(verus_keep_ghost, verus_spec(result =>

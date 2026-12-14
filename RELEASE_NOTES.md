@@ -1,3 +1,44 @@
+# PQSee 0.3.3
+
+## One-line install, log analysis and live view
+
+Each command downloads the release for your system, checks it against `SHA256SUMS`, and keeps `pqsee` in the current folder. The Windows command works in both CMD and PowerShell.
+
+| Task | macOS, Linux and WSL 2 | Windows CMD or PowerShell |
+|---|---|---|
+| Install | `curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh \| bash` | `cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd"` |
+| Sample logs | `… \| bash -s -- sample` | `… && install.cmd sample"` |
+| Your logs | `… \| bash -s -- analyze PATH` | `… && install.cmd analyze C:\zeek-logs"` |
+| Live view | `… \| bash -s -- live` | `… && install.cmd live"` (as Administrator) |
+
+The live view runs for 30 seconds unless you pass `--duration` or `--packets`. Extra arguments go to `pqsee`.
+
+## Interactive dashboard layout
+
+- The dashboard reads top to bottom: status, chart, one layer table with **OFFERED**, **PQC IN USE** and **TOP PQC ALGORITHM** columns, then **RECENT PQC EVENTS** beside **PQC IDS SEEN**.
+- The cursor walks every table row with the arrow keys or `j`/`k`. Press `d` to list the selected row's algorithms with their shares, and `?` to show every key.
+- Windows consoles now enable ANSI colors before drawing.
+
+## Verified parsers
+
+All 46 Verus proofs pass with one copy of each parser. The seven merged functions agree with their previous versions on 3,000,000 generated inputs, including DNS name compression and DER child walks. The documentation now states what each proof covers.
+
+[Dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.3/src/getting-started/README.md#interactive-dashboard) · [PQSee 0.3.3 on crates.io](https://crates.io/crates/pqsee/0.3.3)
+
+## Download PQSee 0.3.3
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-0.3.3-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-0.3.3-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-0.3.3-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-0.3.3-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-0.3.3-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.3/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-0.3.3-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.3/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.3/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.3/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.2
 
 ## Interactive dashboard layout

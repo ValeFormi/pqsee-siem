@@ -1,3 +1,4 @@
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 //! Walking DNS names and resource-record headers (RFC 1035 §3.1, §4.1.3,
 //! §4.1.4).
 //!
@@ -74,116 +75,98 @@ verus! {
             }
         }
     }
+}
 
-    pub fn scan_labels(bytes: &[u8], at: usize) -> (ret: Option<(usize, usize, usize)>)
-        requires at <= bytes.len(),
-        ensures
-            match ret {
-                None => labels_from(bytes@, at as int) == None,
-                Some((k, x, y)) => labels_from(bytes@, at as int) == Some((k as int, x as int, y as int))
-                    && (k == 0 || k == 1)
-                    && x <= bytes.len()
-                    && (k == 1 ==> x as int + 2 <= bytes.len() as int),
-            },
-        decreases bytes.len() - at,
-    {
-        if at >= bytes.len() {
+/// Walk labels from `at` to the root byte or a compression pointer, by
+/// the rules of `labels_from`: `(0, end, 0)` for the root, `(1, at, target)`
+/// for a pointer at `at`.
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    requires at <= bytes.len(),
+    ensures
+        match ret {
+            None => labels_from(bytes@, at as int) == None,
+            Some((k, x, y)) => labels_from(bytes@, at as int) == Some((k as int, x as int, y as int))
+                && (k == 0 || k == 1)
+                && x <= bytes.len()
+                && (k == 1 ==> x as int + 2 <= bytes.len() as int),
+        },
+))]
+fn scan_labels(bytes: &[u8], at: usize) -> Option<(usize, usize, usize)> {
+    let mut pos = at;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant pos <= bytes.len()
+            && labels_from(bytes@, pos as int) == labels_from(bytes@, at as int),
+        decreases bytes.len() - pos,
+    ))]
+    loop {
+        if pos >= bytes.len() {
             return None;
         }
-        let b = bytes[at] as usize;
+        let b = bytes[pos] as usize;
         match b >> 6 {
             0 => {
                 if b == 0 {
-                    Some((0, at + 1, 0))
-                } else if b > bytes.len() - at - 1 {
-                    None
-                } else {
-                    scan_labels(bytes, at + 1 + b)
+                    return Some((0, pos + 1, 0));
                 }
-            }
-            3 => {
-                if bytes.len() - at < 2 {
-                    None
-                } else {
-                    Some((1, at, (b % 64) * 256 + bytes[at + 1] as usize))
-                }
-            }
-            _ => None,
-        }
-    }
-
-    pub fn skip_rec(bytes: &[u8], at: usize, budget: usize, saved: Option<usize>) -> (ret: Option<usize>)
-        requires at <= bytes.len() && budget <= 64
-            && (saved.is_none() || saved.unwrap() <= bytes.len()),
-        ensures
-            match ret {
-                None => skip_from(bytes@, at as int, budget as nat,
-                    match saved { None => -1, Some(s) => s as int }) == None,
-                Some(n) => skip_from(bytes@, at as int, budget as nat,
-                    match saved { None => -1, Some(s) => s as int }) == Some(n as int),
-            },
-        decreases budget,
-    {
-        match scan_labels(bytes, at) {
-            None => None,
-            Some((kind, x, y)) => {
-                if kind == 0 {
-                    Some(match saved { Some(s) => s, None => x })
-                } else if kind == 1 {
-                    if budget == 0 || y >= x || y >= bytes.len() {
-                        None
-                    } else {
-                        assert(x as int + 2 <= bytes.len() as int && y as int <= bytes.len() as int);
-                        skip_rec(bytes, y, budget - 1,
-                            match saved { Some(s) => Some(s), None => Some(x + 2) })
-                    }
-                } else {
-                    None
-                }
-            }
-        }
-    }
-
-    /// The offset just past the name written at `at` (§4.1.4).
-    pub fn name_after(bytes: &[u8], at: usize) -> (ret: Option<usize>)
-        requires at <= bytes.len(),
-        ensures
-            match ret {
-                None => skip_from(bytes@, at as int, 64, -1) == None,
-                Some(n) => skip_from(bytes@, at as int, 64, -1) == Some(n as int),
-            },
-    {
-        skip_rec(bytes, at, 64, None)
-    }
-}
-
-#[cfg(not(verus_keep_ghost))]
-pub fn name_after(message: &[u8], at: usize) -> Option<usize> {
-    let mut at = at;
-    let mut saved = None;
-    let mut pointers = 0usize;
-    loop {
-        let length = usize::from(*message.get(at)?);
-        match length >> 6 {
-            0 if length == 0 => return Some(saved.unwrap_or(at + 1)),
-            0 => {
-                message.get(at + 1..at + 1 + length)?;
-                at += 1 + length;
-            }
-            3 => {
-                let second = *message.get(at + 1)?;
-                let target = ((message[at] as usize) << 8 | second as usize) & 0x3fff;
-                if saved.is_none() {
-                    saved = Some(at + 2);
-                }
-                pointers += 1;
-                if pointers > 64 || target >= at {
+                if b > bytes.len() - pos - 1 {
                     return None;
                 }
-                at = target;
+                pos += 1 + b;
+            }
+            3 => {
+                if bytes.len() - pos < 2 {
+                    return None;
+                }
+                return Some((1, pos, (b % 64) * 256 + bytes[pos + 1] as usize));
             }
             _ => return None,
         }
+    }
+}
+
+/// The offset just past the name written at `at` (§4.1.4): labels up to
+/// the root, or up to the first pointer, which must point strictly
+/// backwards. At most 64 pointers are followed.
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures
+        match ret {
+            None => skip_from(bytes@, at as int, 64, -1) == None,
+            Some(n) => skip_from(bytes@, at as int, 64, -1) == Some(n as int),
+        },
+))]
+pub fn name_after(bytes: &[u8], at: usize) -> Option<usize> {
+    if at > bytes.len() {
+        return None;
+    }
+    let mut pos = at;
+    let mut budget = 64usize;
+    let mut saved: Option<usize> = None;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant pos <= bytes.len() && budget <= 64
+            && (saved.is_none() || saved.unwrap() <= bytes.len())
+            && skip_from(bytes@, pos as int, budget as nat,
+                match saved { None => -1, Some(s) => s as int })
+                == skip_from(bytes@, at as int, 64, -1),
+        decreases budget,
+    ))]
+    loop {
+        let Some((kind, x, y)) = scan_labels(bytes, pos) else {
+            return None;
+        };
+        if kind == 0 {
+            return Some(match saved {
+                Some(s) => s,
+                None => x,
+            });
+        }
+        if budget == 0 || y >= x || y >= bytes.len() {
+            return None;
+        }
+        if saved.is_none() {
+            saved = Some(x + 2);
+        }
+        pos = y;
+        budget -= 1;
     }
 }
 

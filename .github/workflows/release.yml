@@ -114,7 +114,11 @@ jobs:
             cp "assets/pqsee-$version-$platform" "assets/pqsee-$platform"
           done
           git archive --format=zip --prefix=pqsee/ -o assets/pqsee-source.zip "$GITHUB_SHA"
-          (cd assets && sha256sum pqsee-* > SHA256SUMS && sha256sum -c SHA256SUMS)
+          # The one-line installers fetch these from releases/latest/download.
+          # .gitattributes keeps CRLF in install.cmd, which cmd.exe labels need.
+          cp install.sh install.cmd assets/
+          grep -q $'\r$' assets/install.cmd
+          (cd assets && sha256sum pqsee-* install.sh install.cmd > SHA256SUMS && sha256sum -c SHA256SUMS)
           # Always calculate the hashes from this run, even for a rebuilt version.
           awk -v v="$version" '
             /^# PQSee / { if (found) exit; found=($3 == v); next }

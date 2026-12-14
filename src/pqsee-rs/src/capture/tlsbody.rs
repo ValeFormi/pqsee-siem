@@ -203,8 +203,11 @@ pub fn client_hello_prefix(
 }
 
 /// Walk a ServerHello body (RFC 8446 §4.1.3) up to the extensions block.
-/// A TLS 1.3 or draft ServerHello has no session id or compression byte;
-/// any other has both. Returns the legacy version, the session id range,
+/// RFC 8446 keeps `legacy_session_id_echo` and `legacy_compression_method`
+/// in every ServerHello, and a final TLS 1.3 server sends `legacy_version`
+/// 0x0303, so it takes the general path. Only a draft version (0x7fXX, drafts
+/// up to 21) or a `legacy_version` of 0x0304, which Zeek's analyzer treats
+/// the same way, omits both fields. Returns the legacy version, the session id range,
 /// the selected cipher suite, and the offset where extensions begin.
 #[cfg_attr(verus_keep_ghost, verus_spec(result =>
     ensures

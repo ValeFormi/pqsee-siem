@@ -9,6 +9,14 @@
 //! protection and AES-GCM themselves stay in the `aes` and `aes-gcm`
 //! crates; the RFC 9001 Appendix A vectors in `quic.rs` check the whole
 //! path end to end.
+//!
+//! `unmask_pn` returns the packet number as sent, truncated to its 1 to 4
+//! bytes. It does not reconstruct the full number from the largest
+//! acknowledged one (RFC 9000 §17.1, Appendix A.3), because a passive
+//! observer of Initial packets keeps no such state. Like Zeek, `quic.rs`
+//! uses the truncated value in the nonce, which is exact while the packet
+//! number fits its encoding, as it does for the small numbers of Initial
+//! packets.
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 

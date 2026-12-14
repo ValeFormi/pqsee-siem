@@ -68,47 +68,27 @@ uv run src/pqsee_zeek_demo.py "/path/to/zeek-logs" results
 
 ## 2. Live capture
 
-Use the [one-line command](../../README.md#live-capture-in-one-command) to capture 30 seconds of traffic, or follow the steps below to verify the [latest release](https://github.com/ncsa/pqsee/releases/latest) before starting the capture. Start in an empty folder. If you already have the executable, skip to the capture command.
+Start in an empty, writable folder. The installer downloads the [latest release](https://github.com/ncsa/pqsee/releases/latest), checks the binary against the release's SHA-256 checksums and opens the [interactive dashboard](#interactive-dashboard) on the default interface for 30 seconds. If the folder already holds the latest verified binary, it is kept.
 
-<details>
-<summary><strong>Windows CMD or PowerShell (x64)</strong></summary>
-
-Open Command Prompt or PowerShell **as Administrator** in a writable folder.
-
-```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe?refresh=%RANDOM% -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS?refresh=%RANDOM% -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\pqsee.exe --version)"
-```
-
-After the checksum matches and PQSee prints its version, start the capture.
-
-```cmd
-.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
-```
-
-</details>
-
-<details>
-<summary><strong>WSL 2 / macOS / Linux</strong></summary>
-
-Run these commands in your terminal. For WSL 2, use a Linux terminal inside your distribution.
+**macOS, Linux and WSL 2** (the installer asks for your `sudo` password; in WSL 2, use a terminal inside your Linux distribution)
 
 ```sh
-base=https://github.com/ncsa/pqsee/releases/latest/download && t=$(date +%s) && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file?refresh=$t" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS?refresh=$t" | grep -Fx "${sum%% *}  $file" && chmod +x ./pqsee && ./pqsee --version
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- live
 ```
 
-After PQSee prints its version, start the capture.
+**Windows CMD or PowerShell** (open it **as Administrator**)
 
-```sh
-sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd live"
 ```
 
-</details>
+Options after `live` go to PQSee and replace the defaults, for example `live --duration 120` or `live --packets 5000`. To skip the installer, run `sudo ./pqsee analyze -i auto --live --tui --extended --duration 30`, or the same with `.\pqsee.exe` on Windows.
 
 Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
 
 ### Interactive dashboard
 
-With PQSee 0.3.1 or later, replay a packet capture from the terminal.
+With PQSee 0.3.3 or later, replay a packet capture from the terminal.
 
 ```sh
 pqsee analyze capture.pcap --live --tui --extended --refresh 0.5
@@ -128,14 +108,36 @@ For live capture on macOS or Linux, use the binary built above.
 sudo ./src/pqsee-rs/target/release/pqsee analyze -i auto --live --tui --extended --refresh 0.5
 ```
 
-At **80×24**, the first row shows capture mode, elapsed time, packet count and the share of protocol records using PQC. The three-row ASCII chart plots that cumulative share across all protocols. Each refresh adds one point at the right edge. The vertical axis stays fixed from 0% to 100%, with 50% at the center. A record with several PQC algorithms counts once. Client offers alone do not count.
+The dashboard reads from top to bottom in one 80×24 frame.
 
-The four layers separate client offers from observed use.
+```text
+┏━ PQSee 0.3.3 · LIVE en0 · 00:01:12 ━━━━━━━━━━━━━ PQC records 6/10 · 60.0% ━┓
+┃ 100% │ PQC share of records over time  .       .       .       .       .    ┃
+┃  50% │ .       .       .       .       .       .       .       .       .  * ┃
+┃   0% │ .       .       .       .       .       .       .       .       .    ┃
+┣━ LAYER ━━━━━━━━━━━━━━━ OFFERED ━━━━━ PQC IN USE ━━━━━━ TOP PQC ALGORITHM ━━━┫
+┃  APPLICATION               1/2 ████░░  66.7%       2/3 key exchanges        ┃
+┃    TLS key exchange        1/2 ███░░░  50.0%       1/2 X25519MLKEM768     1 ┃
+┃    SSH key exchange          - ██████ 100.0%       1/1 mlkem768x2551~     1 ┃
+┃    ...                                                                      ┃
+┃  TRANSPORT (QUIC)          0/1 ░░░░░░   0.0%       0/1 No PQC             0 ┃
+┃  INTERNET           4,180 IP packets · 0 pkt/s                              ┃
+┃  LINK               Ethernet · 4,200 frames · 4.2 MB · 0.0 kbit/s           ┃
+┣━ RECENT PQC EVENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━ PQC IDS SEEN ━━━━━━━━━━┫
+┃ 14:02:31 Hybrid KEM   X25519+ML-KEM-768           ┃ All KEMs       2 of 111 ┃
+┃ 14:02:33 Signature    ML-DSA-65                   ┃ All sigs.      2 of 196 ┃
+┃                                                   ┃ Total          4 of 307 ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━┛
+↑↓ select  d details  c chart  p pause  ? help  q quit       4/307 PQC IDs seen
+```
 
-- **Client PQC Offers** counts TLS, QUIC and SSH records offering at least one PQC or hybrid algorithm. With `--extended`, each qualifying record counts once even when several client lists include PQC.
-- The **Application** bar shows the PQC share of TLS and SSH key exchanges combined. The **Transport** bar shows the PQC share of QUIC server key exchanges. An empty track with a dash means there are no observations yet.
-- **PQC %** and **Used/All** describe the same share for each measure. For example, 114 PQC key exchanges out of 139 observed TLS key exchanges gives 82.0%.
-- **Server PQC** shows the most frequently observed PQC algorithm on that row. **Count** applies only to the displayed algorithm. If several algorithms appear, the PQC total in the center can exceed this count. Press `d` and use `,` or `.` to inspect the others.
+The top border shows the version, capture mode and interface, elapsed time, and the share of protocol records using PQC. The chart below it plots that cumulative share across all protocols on a fixed 0–100% scale. Each refresh adds one point at the right edge. A record with several PQC algorithms counts once. Client offers alone do not count.
+
+The layer table lists Application first, then Transport, Internet and Link, as in the TCP/IP model. Its columns separate client offers from observed use.
+
+- **OFFERED** counts TLS, QUIC and SSH records whose client offered at least one PQC or hybrid algorithm. It appears with `--extended`, and each qualifying record counts once even when several client lists include PQC. A dash means no client offers yet. Rows without client offers, such as X.509, leave it blank.
+- **PQC IN USE** shows a bar, a percentage and the PQC count out of all observations for the measure. For example, 114 PQC key exchanges out of 139 observed TLS key exchanges gives 82.0%. A dash means there are no observations yet. The Application row combines TLS and SSH key exchanges, and the Transport row shows QUIC server key exchanges.
+- **TOP PQC ALGORITHM** shows the most frequently observed PQC algorithm on that row and its count. If several algorithms appear, the PQC IN USE count can exceed this count. Press `d` and use `,` or `.` to list the others.
 
 An offer alone cannot confirm that a server received or selected an algorithm.
 
@@ -146,28 +148,28 @@ An offer alone cannot confirm that a server received or selected an algorithm.
 | `2` | Internet | 3 | Packets per second |
 | `1` | Link | 2–1 | Link type and throughput |
 
-At 80×24, **PQC EVENTS** shows three recent events with **Time**, **Type** and **Algorithm** columns. New events appear at the bottom. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`.
+**RECENT PQC EVENTS** lists the newest events at the bottom, with time, catalog type and algorithm. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`. Types use the detailed catalog categories, including KEM, Hybrid KEM and Signature. A hybrid such as `X25519MLKEM768` appears as `X25519+ML-KEM-768`. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
 
-**Type** uses the detailed catalog categories, including KEM, Hybrid KEM and Signature. **Algorithm** displays a hybrid such as `X25519MLKEM768` as `X25519+ML-KEM-768`. A purely post-quantum algorithm appears by itself. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
+**PQC IDS SEEN** counts distinct identifiers observed in Application and Transport against the 307 post-quantum and hybrid identifiers in the built-in catalog. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total. When the panel has room, for example after `c` hides the chart, it lists all six catalog types. Otherwise it combines them into KEMs and signatures. Narrower terminals stack the two panels.
 
-The **PQC CATALOG** table groups the built-in catalog by algorithm type. **IDs** counts entries and **Share** gives their percentage of all 307 post-quantum and hybrid identifiers. The separate **Observed IDs** box to its right counts distinct identifiers across Application and Transport for each row. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total.
+The last line shows the most useful keys and the total number of PQC IDs seen. Press `?` to replace the panels with the full key list.
 
-A separate line below the tables shows keyboard shortcuts and the total number of distinct PQC IDs observed. At 80×24, the table combines the six types into key encapsulation mechanisms (KEMs) and signatures. Press `c` to hide the chart and see all six types alongside six recent events. Press `c` again to restore the chart. Narrower terminals stack the panels vertically. The bottom border keeps the unique identifier count when the table cannot fit.
-
-Press `h` to show up to four bytes from each recent algorithm header inside its layer. Press `d` for details about the selected measure. These rows can temporarily replace the chart or reduce the space for events and catalog rows. Press Tab to close details and hex.
+Use the arrow keys or `j`/`k` to move the cursor through every row of the table. Press `d` to list the algorithms observed on the selected row, with each algorithm's share and count, and `,` or `.` to scroll that list. Press `h` to show up to four bytes from each recent algorithm header, such as `TLS server X25519MLKEM768 … 11 ec 04 60`. Press Tab to close details and hex and return the cursor to the top.
 
 | Key | Action |
 | --- | --- |
-| `c` | Toggle the PQC chart |
+| Up/down or `k`/`j` | Move the cursor through the table rows |
+| `1`–`4` | Jump to a layer |
+| Left/right or `[`/`]` | Previous or next layer |
+| `d` | List the selected row's algorithms |
+| Page Up/Down or `,`/`.` | Scroll that list |
 | `h` | Toggle algorithm header bytes |
-| `d` | Toggle measure details |
-| `1`–`4` or left/right | Select a layer |
-| Up/down or `k`/`j` | Select a measure |
-| Page Up/Down or `,`/`.` | Move through the observed algorithms |
+| `c` | Toggle the PQC chart |
 | `p` | Freeze or resume the display while capture continues |
 | `+`/`-` | Refresh faster or slower |
 | `s` | Write the displayed frame to `pqsee-live-snapshot.txt` |
-| `?` | Toggle additional keyboard shortcuts |
+| Tab | Reset the view |
+| `?` | Show or hide the full key list |
 | `q` or Ctrl-C | Finish and save results |
 
 Both `analyze` and `capture` accept `--live --tui`. With `--system-info`, system information appears in the final report. Redirecting input or diagnostic output switches to the printed view.
@@ -194,20 +196,20 @@ Nine of 14 client signature offers included PQC. All five visible TLS 1.2 server
 
 With [PQSee 0.2.6](https://github.com/ncsa/pqsee/releases/tag/v0.2.6), `--community-pqc-adoption` saves a 28-column CSV with PQC and classical algorithm counts. You can share a report with a GitHub account. No fork or Git installation is required.
 
-Start in an empty, writable folder. Each command downloads uv and the [latest PQSee binary](https://github.com/ncsa/pqsee/releases/latest), verifies the binary’s SHA-256 checksum and captures 30 seconds on the default interface. No Rust or Cargo installation is required.
+Start in an empty, writable folder. The `community` mode of the installer verifies the [latest PQSee binary](https://github.com/ncsa/pqsee/releases/latest) and captures 30 seconds on the default interface with the printed live view, so the consent prompt that follows stays readable. No Rust, Cargo or Python installation is required.
 
 After capture, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate TLS, SSH and X.509 counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
 
-**Windows x64 · Open CMD or PowerShell as Administrator**
-
-```cmd
-cmd.exe /d /c "curl.exe -fsSL https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-pc-windows-msvc.zip -o uv.zip && tar.exe -xf uv.zip uv.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/pqsee-Windows-x86_64.exe?refresh=%RANDOM% -o pqsee.exe && curl.exe -fsSL https://github.com/ncsa/pqsee/releases/latest/download/SHA256SUMS?refresh=%RANDOM% -o SHA256SUMS && for /f %h in ('findstr /l pqsee-Windows-x86_64.exe SHA256SUMS') do (certutil -hashfile pqsee.exe SHA256 | findstr /ix %h >nul && .\uv.exe run --no-project -- .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption)"
-```
-
-**macOS, Linux, and WSL 2 (x86-64 or ARM64)**
+**macOS, Linux and WSL 2**
 
 ```sh
-curl -fsSL https://astral.sh/uv/install.sh | UV_UNMANAGED_INSTALL="$PWD" sh -s -- --quiet && base=https://github.com/ncsa/pqsee/releases/latest/download && t=$(date +%s) && file=pqsee-$(uname -s)-$(uname -m) && curl -fsSL "$base/$file?refresh=$t" -o pqsee && sum=$(sha256sum pqsee 2>/dev/null || shasum -a 256 pqsee) && curl -fsSL "$base/SHA256SUMS?refresh=$t" | grep -Fqx "${sum%% *}  $file" && chmod +x ./pqsee && ./uv run --no-project -- sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
+curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- community
+```
+
+**Windows CMD or PowerShell** (open it **as Administrator**)
+
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd community"
 ```
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.

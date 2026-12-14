@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# PQSee installer for macOS, Linux and WSL 2. Run it in a writable folder:
+#
+#   curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- [MODE] [ARGS...]
+#
+# MODE
+#   install            download ./pqsee and verify its SHA-256 checksum (default)
+#   sample             install, then analyze the bundled synthetic Zeek logs
+#   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
+#   live ...           install, then open the live dashboard on the default
+#                      interface for 30 seconds (needs sudo)
+#   community ...      like live, then save a community adoption report
+#
+# Extra ARGS go to pqsee, for example `live --duration 120`.
+# Everything runs inside main, so a partial download runs nothing.
+set -euo pipefail
+
+usage() {
+    echo "Usage: install.sh [install|sample|analyze PATH|live|community] [pqsee options]" >&2
+    exit 2
+}
+
+# Fetch a release asset into the staging folder and check it against SHA256SUMS.
+download() {
+    local asset=$1 sum
+    curl -fsSL "$base/$asset?refresh=$stamp" -o "$stage/$asset"
+    sum=$(checksum "$stage/$asset")
+    if ! grep -Fqx "$sum  $asset" "$stage/SHA256SUMS"; then
+        echo "SHA-256 verification failed for $asset" >&2
+        exit 1
+    fi
+}
+
+checksum() {
+    local line
+    if command -v sha256sum >/dev/null; then
+        line=$(sha256sum "$1")
+    else
+        line=$(shasum -a 256 "$1")
+    fi
+    echo "${line%% *}"
+}
+
+# Keep ./pqsee when it is already the latest release, otherwise replace it.
+ensure_binary() {
+    local os arch asset
+    os=$(uname -s)
+    arch=$(uname -m)
+    case "$os-$arch" in
+        Darwin-arm64 | Darwin-x86_64 | Linux-x86_64 | Linux-aarch64) ;;
+        Linux-arm64) arch=aarch64 ;;
+        *) echo "No PQSee binary for $os $arch; see the build-from-source steps in the README." >&2; exit 1 ;;
+    esac
+    asset=pqsee-$os-$arch
+    if [[ -x ./pqsee ]] && grep -Fqx "$(checksum ./pqsee)  $asset" "$stage/SHA256SUMS"; then
+        ./pqsee --version
+        return
+    fi
+    download "$asset"
+    chmod +x "$stage/$asset"
+    mv -f "$stage/$asset" ./pqsee
+    ./pqsee --version
+}
+
+# Live capture needs root. The dashboard (and the consent prompt of a
+# community report) reads the terminal, not the pipe that carried this script.
+capture() {
+    local view=$1 runner=()
+    shift
+    if [[ $(id -u) -ne 0 ]]; then
+        if ! command -v sudo >/dev/null; then
+            echo "Live capture needs root; rerun as root or install sudo." >&2
+            exit 1
+        fi
+        runner=(sudo)
+    fi
+    if { : </dev/tty; } 2>/dev/null; then
+        if [[ $view == tui ]]; then
+            set -- "$@" --tui
+        fi
+        ${runner[@]+"${runner[@]}"} ./pqsee "$@" </dev/tty
+    else
+        ${runner[@]+"${runner[@]}"} ./pqsee "$@" </dev/null
+    fi
+}
+
+# The default options of a live mode, minus any the caller passes: pqsee
+# rejects a repeated option, and --packets replaces the 30-second limit.
+# Usage: live_options "FLAG ..." [CALLER ARGS...]
+live_options() {
+    local wanted=$1 given flag
+    shift
+    given=" $* "
+    options=()
+    for flag in $wanted; do
+        case "$given" in
+            *" $flag "*) ;;
+            *) options+=("$flag") ;;
+        esac
+    done
+    case "$given" in
+        *" --duration"* | *" --packets"*) ;;
+        *) options+=(--duration 30) ;;
+    esac
+}
+
+main() {
+    local mode=${1-install}
+    [[ $# -gt 0 ]] && shift
+    case "$mode" in
+        install | sample | live | community) ;;
+        analyze) [[ $# -gt 0 ]] || usage ;;
+        -h | --help | help) usage ;;
+        *) usage ;;
+    esac
+    base=https://github.com/ncsa/pqsee/releases/latest/download
+    stamp=$(date +%s)
+    stage=$(mktemp -d ./.pqsee.XXXXXXXX)
+    trap 'rm -rf "$stage"' EXIT
+    curl -fsSL "$base/SHA256SUMS?refresh=$stamp" -o "$stage/SHA256SUMS"
+    ensure_binary
+
+    case "$mode" in
+        install)
+            echo "Installed ./pqsee. Next: ./pqsee analyze PATH, or sudo ./pqsee analyze -i auto --live --tui"
+            ;;
+        sample)
+            download pqsee-sample.zip
+            unzip -qo "$stage/pqsee-sample.zip"
+            ./pqsee analyze sample --summary ${1+"$@"}
+            ;;
+        analyze)
+            ./pqsee analyze "$@" --summary
+            ;;
+        live)
+            live_options "--live --extended --system-info" ${1+"$@"}
+            capture tui analyze -i auto ${options[@]+"${options[@]}"} ${1+"$@"}
+            ;;
+        community)
+            live_options "--live --extended --system-info --community-pqc-adoption" ${1+"$@"}
+            capture printed analyze -i auto ${options[@]+"${options[@]}"} ${1+"$@"}
+            ;;
+    esac
+}
+
+main "$@"

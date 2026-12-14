@@ -322,6 +322,11 @@ struct Glyphs {
     edge: char,
     rule: &'static str,
     dot: &'static str,
+    /// The T-joints where a divided panel meets the frame above and below it.
+    tee: (char, char),
+    /// The cursor of the interactive table and the names of the arrow keys.
+    pointer: char,
+    arrows: (&'static str, &'static str),
 }
 
 const UTF8: Glyphs = Glyphs {
@@ -335,6 +340,9 @@ const UTF8: Glyphs = Glyphs {
     edge: '│',
     rule: "─",
     dot: " · ",
+    tee: ('┳', '┻'),
+    pointer: '▸',
+    arrows: ("↑↓", "←→"),
 };
 
 const ASCII: Glyphs = Glyphs {
@@ -348,6 +356,9 @@ const ASCII: Glyphs = Glyphs {
     edge: '|',
     rule: "-",
     dot: " | ",
+    tee: ('+', '+'),
+    pointer: '>',
+    arrows: ("j k", "[ ]"),
 };
 
 /// The printed view and interactive dashboard share the same 39-column stack.
@@ -1204,7 +1215,8 @@ impl Display {
     /// With `--tui` on a terminal, the view is full-screen and interactive
     /// instead; without a terminal it falls back to the printed lines.
     pub fn start(stats: Arc<LiveStats>, _interval: Duration) -> Display {
-        let terminal = std::io::stderr().is_terminal();
+        // A Windows console without escape-sequence support gets plain lines.
+        let terminal = std::io::stderr().is_terminal() && tui::enable_ansi();
         let color = terminal && std::env::var_os("NO_COLOR").is_none() && std::env::var("TERM").map_or(true, |term| term != "dumb");
         let tui_active = stats.setup.tui && terminal && std::io::stdin().is_terminal();
         if stats.setup.tui && !tui_active {

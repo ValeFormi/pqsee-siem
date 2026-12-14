@@ -3,10 +3,11 @@
 Twelve modules in `src/capture/` carry Verus specifications. Each is a pure
 function over a byte slice, extracted from the production parser it now
 serves, so the code Cargo compiles and the code Verus checks are the same
-functions or, where a loop invariant needs a proof-only form, two copies
-kept identical in behavior and differentially tested (see below).
-Specifications live behind `#[cfg(verus_keep_ghost)]`; a plain `cargo
-build` ignores them.
+functions. No module keeps a second, proof-only copy: specifications and
+loop invariants sit in `#[cfg_attr(verus_keep_ghost, verus_spec(...))]`
+attributes and proof steps in `#[cfg(verus_keep_ghost)] proof! { ... }`
+blocks, all behind `verus_keep_ghost`, so a plain `cargo build` drops them
+and compiles the verified body as written.
 
 | Module | Public specification | Decoders | Production caller |
 |---|---|---|---|
@@ -18,7 +19,7 @@ build` ignores them.
 | `kexinit.rs` | SSH KEXINIT and name-lists, RFC 4253 §7.1, §4.2 | string ranges of the ten lists; one comma-split step | `ssh.rs` |
 | `dnsheader.rs` | DNS header and TCP framing, RFC 1035 §4.1.1, §4.2.2 | flags and four section counts; TCP length prefix; RCODE; whole-message drain scan | `dns.rs` |
 | `dnsname.rs` | DNS names and records, RFC 1035 §3.1, §4.1.3, §4.1.4 | name end offset under compression; record header fields | `dns.rs` |
-| `der.rs` | DER lengths and element sequences, ITU-T X.690 §8.1.3, as profiled by RFC 5280 | tag byte, header size, total element size; consecutive-element walk | `x509.rs` |
+| `der.rs` | DER element framing with BER definite lengths, ITU-T X.690 §8.1.3 (non-minimal lengths accepted) | tag byte, header size, total element size; consecutive-element walk | `x509.rs` |
 | `expandlabel.rs` | HKDF-Expand-Label info, RFC 8446 §7.1 | the `uint16 ‖ uint8 ‖ prefix ‖ label ‖ 0x00` encoding | `quic.rs` |
 | `quicpn.rs` | QUIC packet numbers, RFC 9000 §17.3, RFC 9001 §5.3, §5.4 | length nibble, header-protection unmasking, nonce XOR | `quic.rs` |
 | `quicsalt.rs` | QUIC Initial salts, RFC 9001 §5.2, RFC 9369 §3.3 | version to salt and label generation | `quic.rs` |
@@ -37,14 +38,25 @@ value the specification assigns to those bytes, `None` (or the drain
 stopping point) is returned exactly when the input is truncated or carries
 a form the production parser has always rejected (indefinite DER lengths,
 multi-byte DER tags, four-byte SSH lengths that overrun the packet,
-forward DNS compression pointers), and no indexing can panic. The two
+forward DNS compression pointers), and no indexing can panic. `der.rs`
+states BER's definite-length rules, not DER's minimal-length subset
+(X.690 §10.1): a length such as `82 00 05` is accepted, as the tolerant
+Native reader intends, so the proofs establish where an element ends,
+not that a certificate is valid DER. The two
 buffering scans prove the drain points the stream parsers use: `consumed`
 in `handshake.rs` counts exactly the whole handshake messages at the front
 of the buffer, and `scan_tcp` in `dnsheader.rs` counts exactly the whole
 length-prefixed DNS messages, reporting the too-short-message stop. The
 crypto glue proves the encodings around the primitives: the
 HKDF-Expand-Label `info` bytes, the packet-number length and unmasking,
-the nonce XOR, and the version-to-salt selection table.
+the nonce XOR, and the version-to-salt selection. The salt specification
+repeats the bytes as printed in RFC 9001, RFC 9369, and the drafts, apart
+from the constants Cargo builds, so the proof checks the version ranges and
+that the two transcriptions agree; whether those salts derive the right
+keys is checked by the Appendix A vectors, not by Verus. The packet number
+is proved as sent (1 to 4 bytes); reconstructing the full number (RFC 9000
+Appendix A.3) is left out, as in Zeek, because Initial packet numbers fit
+their encoding.
 
 Behavior preservation was checked beyond the unit tests: production
 callers route through the new decoders with semantics intact (including
@@ -53,9 +65,17 @@ ClientHello, and the DNS renderer's 1024-byte name cap, which stays
 unverified in `dns.rs`), and differential probes compared each new
 decoder against the pre-change inline logic it replaced on randomized and
 structured inputs — 300,000 inputs for the framing wave and 200,000
-iterations for the body, buffering, and crypto waves, all equal. The full
-test suite (`cargo test`, 134 tests, including the RFC 9001, RFC 9369, and
-draft-29 Appendix A QUIC vectors) passes.
+iterations for the body, buffering, and crypto waves, all equal. Seven
+functions once kept a proof-only copy beside the one Cargo built
+(`handshake::consumed`, `dnsheader::scan_tcp`, `der::walk_children`,
+`kexinit::next_name`, `expandlabel::info`, `dnsname::name_after`, and the
+`quicsalt` table); each now exists once. The two whose shipped form changed,
+the iterative `dnsname::name_after` (formerly proved in a recursive form)
+and the inline `der::walk_children` (formerly built on `der::header`), agree
+with the code they replaced on 3,000,000 randomized inputs. Seeded faults in
+each merged loop and a one-byte change to a shipped salt all fail
+verification. The full test suite (`cargo test`, including the RFC 9001,
+RFC 9369, and draft-29 Appendix A QUIC vectors) passes.
 
 ## What is not proved
 
@@ -185,10 +205,10 @@ iterations), or L (research-grade).
 15. **CI gate**: a workflow that downloads the pinned Verus release and
     runs `verify-verus.sh` on `dev/verus-tls` pull requests, so proofs
     cannot rot silently.
-16. **In-tree equivalence tests**: move the differential-probe
-    transcriptions into `#[cfg(test)]` legacy copies beside each module,
-    so the dual-definition copies (proof loop vs production loop) cannot
-    drift apart without `cargo test` noticing.
+16. **Single copies** (done): the dual-definition modules now carry one
+    function each, with loop invariants as `verus_spec` attributes, so the
+    proof loop and the production loop cannot drift apart. New modules
+    should follow the same pattern rather than add a `cfg(not(...))` copy.
 17. **JSON string escaping** (`capture/json.rs`): the byte-classification
     table behind `push_string` as a spec step. S. (Float formatting in
     `dtoa.rs` is deliberately last: high cost, low parser risk.)
@@ -214,6 +234,12 @@ verus --crate-type lib src/capture/tlsbody.rs
 ```
 
 The script checks all twelve modules. At the time of writing the total is
-45 verified functions with 0 errors: `handshake` 5, `record` 2, `varint` 1,
+46 verified functions with 0 errors: `handshake` 5, `record` 2, `varint` 1,
 `sshpacket` 2, `dnsheader` 6, `der` 4, `tlsbody` 4, `kexinit` 4,
-`expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 6.
+`expandlabel` 2, `quicpn` 3, `quicsalt` 6, `dnsname` 7.
+
+Modules with a verified loop start with
+`#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]`: Verus checks
+each file as its own crate, and an attribute on a loop needs that feature
+there. Cargo never sets `verus_keep_ghost`, so the line has no effect in the
+crate build.

@@ -131,6 +131,28 @@ pub fn spawn_keys() -> Receiver<Key> {
     rx
 }
 
+/// Lets the console interpret the escape sequences of the live view.
+/// Windows Terminal does so already; the classic Windows console needs
+/// `ENABLE_VIRTUAL_TERMINAL_PROCESSING` on the output handle. False when
+/// the console refuses, so the caller can fall back to plain lines.
+pub fn enable_ansi() -> bool {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Console::*;
+        let handle = unsafe { GetStdHandle(STD_ERROR_HANDLE) };
+        let mut mode = 0u32;
+        if handle.is_null() || unsafe { GetConsoleMode(handle, &mut mode) } == 0 {
+            return false;
+        }
+        mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0
+            || unsafe { SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) } != 0
+    }
+    #[cfg(not(windows))]
+    {
+        true
+    }
+}
+
 /// Terminal raw mode for stdin, restored on drop. Inactive where the
 /// platform has no raw mode here or stdin is not a terminal.
 pub struct RawMode {

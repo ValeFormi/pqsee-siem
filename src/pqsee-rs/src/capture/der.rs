@@ -1,3 +1,4 @@
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 //! The header of one DER element (ITU-T X.690 §8.1.3, as used by the
 //! certificates of RFC 5280).
 //!
@@ -10,7 +11,13 @@
 //! are rejected, exactly as `x509.rs` rejected them before this module
 //! existed. Callers parse the contents the header frames, recursively if
 //! they wish; nothing here proves anything about X.509 semantics, only
-//! that the element boundary is where DER says it is.
+//! that the element boundary is where the length octets put it.
+//!
+//! The length rules are BER's definite form (X.690 §8.1.3), not DER's
+//! stricter subset (§10.1): a non-minimal length such as `81 05` or
+//! `82 00 05` is accepted and frames the same five bytes as `05`. That
+//! tolerance is deliberate, since Native mode reads certificates that
+//! OpenSSL rejects, so the proofs do not establish DER conformance.
 #[cfg(verus_keep_ghost)]
 use vstd::prelude::*;
 
@@ -193,100 +200,94 @@ verus! {
             }
         }
     }
-
-    /// Count the consecutive complete DER elements at the front of
-    /// `bytes`, and whether they consume it exactly. A malformed or
-    /// truncated element ends the count before it, which is where the
-    /// lazy `children()` iterator in `x509.rs` stops.
-    pub fn walk_children(bytes: &[u8]) -> (ret: (usize, bool))
-        ensures ret.0 as int == walk_from(bytes@, 0).0
-            && ret.1 == walk_from(bytes@, 0).1
-            && ret.0 <= bytes.len(),
-    {
-        let mut at = 0usize;
-        let mut count = 0usize;
-        loop
-            invariant at <= bytes.len()
-                && count <= at
-                && count as int + walk_from(bytes@, at as int).0 == walk_from(bytes@, 0).0
-                && walk_from(bytes@, at as int).1 == walk_from(bytes@, 0).1,
-            decreases bytes.len() - at,
-        {
-            if at >= bytes.len() {
-                assert(walk_from(bytes@, at as int) == (0, at as int == bytes.len() as int));
-                return (count, at == bytes.len());
-            }
-            let tag = bytes[at];
-            if tag & 0x1f == 0x1f || bytes.len() - at < 2 {
-                assert(walk_from(bytes@, at as int) == (0, false));
-                return (count, false);
-            }
-            let first = bytes[at + 1];
-            let total: u64 = if first < 0x80 {
-                2 + u64::from(first)
-            } else {
-                match first & 0x7f {
-                    1 => {
-                        if bytes.len() - at < 3 {
-                            assert(walk_from(bytes@, at as int) == (0, false));
-                            return (count, false);
-                        }
-                        3 + u64::from(bytes[at + 2])
-                    }
-                    2 => {
-                        if bytes.len() - at < 4 {
-                            assert(walk_from(bytes@, at as int) == (0, false));
-                            return (count, false);
-                        }
-                        4 + u64::from(bytes[at + 2]) * 256 + u64::from(bytes[at + 3])
-                    }
-                    3 => {
-                        if bytes.len() - at < 5 {
-                            assert(walk_from(bytes@, at as int) == (0, false));
-                            return (count, false);
-                        }
-                        5 + u64::from(bytes[at + 2]) * 65536
-                            + u64::from(bytes[at + 3]) * 256 + u64::from(bytes[at + 4])
-                    }
-                    4 => {
-                        if bytes.len() - at < 6 {
-                            assert(walk_from(bytes@, at as int) == (0, false));
-                            return (count, false);
-                        }
-                        6 + u64::from(bytes[at + 2]) * 16777216
-                            + u64::from(bytes[at + 3]) * 65536
-                            + u64::from(bytes[at + 4]) * 256 + u64::from(bytes[at + 5])
-                    }
-                    _ => {
-                        assert(walk_from(bytes@, at as int) == (0, false));
-                        return (count, false);
-                    }
-                }
-            };
-            if total > (bytes.len() - at) as u64 {
-                assert(walk_from(bytes@, at as int) == (0, false));
-                return (count, false);
-            }
-            assert(walk_from(bytes@, at as int).0 == walk_from(bytes@, at as int + total as int).0 + 1
-                && walk_from(bytes@, at as int).1 == walk_from(bytes@, at as int + total as int).1);
-            at += total as usize;
-            count += 1;
-        }
-    }
 }
 
-#[cfg(not(verus_keep_ghost))]
+/// Count the consecutive complete DER elements at the front of
+/// `bytes`, and whether they consume it exactly. A malformed or
+/// truncated element ends the count before it, which is where the
+/// lazy `children()` iterator in `x509.rs` stops.
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures ret.0 as int == walk_from(bytes@, 0).0
+        && ret.1 == walk_from(bytes@, 0).1
+        && ret.0 <= bytes.len(),
+))]
 pub fn walk_children(bytes: &[u8]) -> (usize, bool) {
     let mut at = 0usize;
     let mut count = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant at <= bytes.len()
+            && count <= at
+            && count as int + walk_from(bytes@, at as int).0 == walk_from(bytes@, 0).0
+            && walk_from(bytes@, at as int).1 == walk_from(bytes@, 0).1,
+        decreases bytes.len() - at,
+    ))]
     loop {
         if at >= bytes.len() {
+            #[cfg(verus_keep_ghost)]
+            proof! { assert(walk_from(bytes@, at as int) == (0, at as int == bytes.len() as int)); }
             return (count, at == bytes.len());
         }
-        let (_, _, total) = match header(&bytes[at..]) {
-            Some(triple) => triple,
-            None => return (count, false),
+        let tag = bytes[at];
+        if tag & 0x1f == 0x1f || bytes.len() - at < 2 {
+            #[cfg(verus_keep_ghost)]
+            proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+            return (count, false);
+        }
+        let first = bytes[at + 1];
+        let total: u64 = if first < 0x80 {
+            2 + u64::from(first)
+        } else {
+            match first & 0x7f {
+                1 => {
+                    if bytes.len() - at < 3 {
+                        #[cfg(verus_keep_ghost)]
+                        proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+                        return (count, false);
+                    }
+                    3 + u64::from(bytes[at + 2])
+                }
+                2 => {
+                    if bytes.len() - at < 4 {
+                        #[cfg(verus_keep_ghost)]
+                        proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+                        return (count, false);
+                    }
+                    4 + u64::from(bytes[at + 2]) * 256 + u64::from(bytes[at + 3])
+                }
+                3 => {
+                    if bytes.len() - at < 5 {
+                        #[cfg(verus_keep_ghost)]
+                        proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+                        return (count, false);
+                    }
+                    5 + u64::from(bytes[at + 2]) * 65536
+                        + u64::from(bytes[at + 3]) * 256 + u64::from(bytes[at + 4])
+                }
+                4 => {
+                    if bytes.len() - at < 6 {
+                        #[cfg(verus_keep_ghost)]
+                        proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+                        return (count, false);
+                    }
+                    6 + u64::from(bytes[at + 2]) * 16777216
+                        + u64::from(bytes[at + 3]) * 65536
+                        + u64::from(bytes[at + 4]) * 256 + u64::from(bytes[at + 5])
+                }
+                _ => {
+                    #[cfg(verus_keep_ghost)]
+                    proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+                    return (count, false);
+                }
+            }
         };
+        if total > (bytes.len() - at) as u64 {
+            #[cfg(verus_keep_ghost)]
+            proof! { assert(walk_from(bytes@, at as int) == (0, false)); }
+            return (count, false);
+        }
+        #[cfg(verus_keep_ghost)]
+        proof! { assert(walk_from(bytes@, at as int).0 == walk_from(bytes@, at as int + total as int).0 + 1
+            && walk_from(bytes@, at as int).1 == walk_from(bytes@, at as int + total as int).1); }
         at += total as usize;
         count += 1;
     }

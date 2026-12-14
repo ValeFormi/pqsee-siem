@@ -1,3 +1,4 @@
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene))]
 //! The fixed header of a DNS message (RFC 1035 §4.1.1) and the two-byte
 //! length prefix of DNS over TCP (§4.2.2).
 //!
@@ -87,50 +88,37 @@ verus! {
             }
         }
     }
-
-    /// The leading whole messages of a DNS-over-TCP buffer and whether a
-    /// too-short message stops the stream: the drain point for `dns.rs`.
-    pub fn scan_tcp(bytes: &[u8]) -> (ret: (usize, bool))
-        ensures ret.0 as int == tcp_scan_from(bytes@, 0).0
-            && ret.1 == tcp_scan_from(bytes@, 0).1
-            && ret.0 <= bytes.len(),
-    {
-        let mut at = 0usize;
-        loop
-            invariant at <= bytes.len()
-                && tcp_scan_from(bytes@, at as int) == tcp_scan_from(bytes@, 0),
-            decreases bytes.len() - at,
-        {
-            if bytes.len() - at < 2 {
-                assert(tcp_scan_from(bytes@, at as int) == (at as int, false));
-                return (at, false);
-            }
-            let length = bytes[at] as usize * 256 + bytes[at + 1] as usize;
-            if length < 12 {
-                assert(tcp_scan_from(bytes@, at as int) == (at as int, true));
-                return (at, true);
-            }
-            if length > bytes.len() - at - 2 {
-                assert(tcp_scan_from(bytes@, at as int) == (at as int, false));
-                return (at, false);
-            }
-            at += 2 + length;
-        }
-    }
 }
 
-#[cfg(not(verus_keep_ghost))]
+/// The leading whole messages of a DNS-over-TCP buffer and whether a
+/// too-short message stops the stream: the drain point for `dns.rs`.
+#[cfg_attr(verus_keep_ghost, verus_spec(ret =>
+    ensures ret.0 as int == tcp_scan_from(bytes@, 0).0
+        && ret.1 == tcp_scan_from(bytes@, 0).1
+        && ret.0 <= bytes.len(),
+))]
 pub fn scan_tcp(bytes: &[u8]) -> (usize, bool) {
     let mut at = 0usize;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant at <= bytes.len()
+            && tcp_scan_from(bytes@, at as int) == tcp_scan_from(bytes@, 0),
+        decreases bytes.len() - at,
+    ))]
     loop {
         if bytes.len() - at < 2 {
+            #[cfg(verus_keep_ghost)]
+            proof! { assert(tcp_scan_from(bytes@, at as int) == (at as int, false)); }
             return (at, false);
         }
         let length = bytes[at] as usize * 256 + bytes[at + 1] as usize;
         if length < 12 {
+            #[cfg(verus_keep_ghost)]
+            proof! { assert(tcp_scan_from(bytes@, at as int) == (at as int, true)); }
             return (at, true);
         }
         if length > bytes.len() - at - 2 {
+            #[cfg(verus_keep_ghost)]
+            proof! { assert(tcp_scan_from(bytes@, at as int) == (at as int, false)); }
             return (at, false);
         }
         at += 2 + length;
