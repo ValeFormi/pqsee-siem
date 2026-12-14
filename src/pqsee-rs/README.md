@@ -16,7 +16,7 @@ To analyze a local packet capture, run `pqsee analyze capture.pcap capture-resul
 
 ## Interactive dashboard
 
-Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal. The [dashboard](https://github.com/ncsa/pqsee/blob/v0.3.3/src/getting-started/README.md#interactive-dashboard) shows client offers, observed PQC use, recent algorithms and catalog counts. Press `p` to freeze the display, `h` for algorithm header bytes or `q` to finish.
+Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal. The [dashboard](https://github.com/ncsa/pqsee/blob/v0.3.4/src/getting-started/README.md#interactive-dashboard) shows client offers, observed PQC use, recent algorithms and catalog counts. Press `p` to freeze the display, `h` for algorithm header bytes or `q` to finish.
 
 ## Optional community reports
 

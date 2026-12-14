@@ -113,7 +113,7 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
 
-*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
+*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples. [Watch the GIF](src/getting-started/demo/live-en0.gif).*
 
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.

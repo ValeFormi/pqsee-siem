@@ -96,7 +96,7 @@ The example captures and logs are in the same repository. Run every command of t
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](demo/live-en0.svg)
 
-*`pqsee` measures PQC on the loopback interface `lo0` of a Mac for 30 seconds. The live view counts client offers and observed algorithms separately. Step 2 explains the command and the numbers.*
+*In this [30-second demo](demo/live-en0.gif), `pqsee` measures PQC on the loopback interface `lo0` of a Mac. The live view counts client offers and observed algorithms separately. Step 2 explains the command and the numbers.*
 
 ## 1. PQC in a raw packet capture
 
@@ -228,7 +228,7 @@ Application rows show the PQC share and the count as `part/all`. The numerator c
 
 A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The full printed view needs a terminal of 110 columns and 40 rows. A narrower terminal clips the right column, and a shorter terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
 
-With `--extended`, the view adds the client side, the TLS 1.2 server signatures, the QUIC line, and the DNSSEC keys and signatures. The QUIC line counts the key shares of the QUIC Initial packets as they pass. The TLS lines count a QUIC handshake when its connection ends, as the report does. The recording above step 1 shows this larger view.
+With `--extended`, the view adds the client side, the TLS 1.2 server signatures, the QUIC line, and the DNSSEC keys and signatures. The QUIC line counts the key shares of the QUIC Initial packets as they pass. The TLS lines count a QUIC handshake when its connection ends, as the report does. The recording above step 1 shows these measurements in the [interactive dashboard](README.md#interactive-dashboard).
 
 When standard error is a file or a pipe, `pqsee` writes one line for each interval. The lines below are from a second run of this step with `2> live.log`.
 
@@ -248,7 +248,13 @@ sudo pqsee analyze -i eth0 --live --system-info --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 ```
 
-The 30-second demo above step 1 captured 1,444 packets on the Mac’s loopback interface. We made local TLS and QUIC connections and replayed SSH and DNSSEC messages from the sample captures over local sockets. These counts reflect the mix we chose for the test.
+We recorded the 30-second demo above step 1 with PQSee 0.3.3 on the Mac’s loopback interface.
+
+```sh
+pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic
+```
+
+We made local TLS and QUIC connections and replayed SSH and DNSSEC messages from the sample captures over local sockets. The last dashboard refresh shows PQC in 32 of 64 records (50%). These counts reflect the mix we chose for the test.
 
 - Nine of 14 SSH key exchanges used hybrid ML-KEM and X25519. The other five used Curve25519.
 - Seven DNSSEC signatures used ML-DSA-44 and seven used ECDSA. The DNSKEY row counts individual keys, so its total differs from the signature count.
