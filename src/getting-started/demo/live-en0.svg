@@ -6,7 +6,6 @@ text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','D
 .b,.p,.t{font-weight:bold}.b{fill:#f0f6fc}.t,.c{fill:#58a6ff}.d{fill:#96a1ae}.g{fill:#4bc961}.p{fill:#55d66b}.y{fill:#e3b341}
 .rule{stroke:#58a6ff;stroke-width:2;fill:none;stroke-linecap:square}
 .frame{animation-duration:35s;animation-timing-function:step-end;animation-iteration-count:infinite}
-@media (prefers-reduced-motion:reduce){.frame{animation:none!important}}
 @keyframes f0{0%{visibility:visible}0.9714286%{visibility:hidden}100%{visibility:hidden}}#f0{animation-name:f0}
 @keyframes f1{0%{visibility:hidden}0.9714286%{visibility:visible}1.9142857%{visibility:hidden}100%{visibility:hidden}}#f1{animation-name:f1}
 @keyframes f2{0%{visibility:hidden}1.9142857%{visibility:visible}2.7714286%{visibility:hidden}100%{visibility:hidden}}#f2{animation-name:f2}
