@@ -150,9 +150,9 @@ At 80×24, **PQC EVENTS** shows three recent events with **Time**, **Type** and 
 
 **Type** uses the detailed catalog categories, including KEM, Hybrid KEM and Signature. **Algorithm** displays a hybrid such as `X25519MLKEM768` as `X25519+ML-KEM-768`. A purely post-quantum algorithm appears by itself. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
 
-The **PQC CATALOG** table groups the built-in catalog by algorithm type. **IDs** counts entries and **Share** gives their percentage of all 307 post-quantum and hybrid identifiers. The separate **Used** box to its right counts distinct identifiers across Application and Transport for each row. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total.
+The **PQC CATALOG** table groups the built-in catalog by algorithm type. **IDs** counts entries and **Share** gives their percentage of all 307 post-quantum and hybrid identifiers. The separate **Observed IDs** box to its right counts distinct identifiers across Application and Transport for each row. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total.
 
-At 80×24, the table combines the six types into key encapsulation mechanisms (KEMs) and signatures. Press `c` to hide the chart and see all six types alongside six recent events. Press `c` again to restore the chart. Narrower terminals stack the panels vertically. The bottom border keeps the unique identifier count when the table cannot fit.
+A separate line below the tables shows keyboard shortcuts and the total number of distinct PQC IDs observed. At 80×24, the table combines the six types into key encapsulation mechanisms (KEMs) and signatures. Press `c` to hide the chart and see all six types alongside six recent events. Press `c` again to restore the chart. Narrower terminals stack the panels vertically. The bottom border keeps the unique identifier count when the table cannot fit.
 
 Press `h` to show up to four bytes from each recent algorithm header inside its layer. Press `d` for details about the selected measure. These rows can temporarily replace the chart or reduce the space for events and catalog rows. Press Tab to close details and hex.
 
@@ -167,7 +167,7 @@ Press `h` to show up to four bytes from each recent algorithm header inside its 
 | `p` | Freeze or resume the display while capture continues |
 | `+`/`-` | Refresh faster or slower |
 | `s` | Write the displayed frame to `pqsee-live-snapshot.txt` |
-| `?` | Toggle a shortcut hint in the bottom border |
+| `?` | Toggle additional keyboard shortcuts |
 | `q` or Ctrl-C | Finish and save results |
 
 Both `analyze` and `capture` accept `--live --tui`. With `--system-info`, system information appears in the final report. Redirecting input or diagnostic output switches to the printed view.

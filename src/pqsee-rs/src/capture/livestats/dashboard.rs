@@ -9,11 +9,11 @@ use tui::Key;
 const FRAME_ROWS: usize = LAYERS.len() + 1; // headings and bottom edge
 
 const HISTORY: usize = 120;
-// 42 event columns, a gutter, 27 catalog columns, a gutter and 8 for Used.
+// 40 event columns, 27 catalog columns, 10 for Observed IDs and two gutters.
 const CATALOG_WIDTH: usize = 27;
-const USED_WIDTH: usize = 8;
-const RIGHT_WIDTH: usize = CATALOG_WIDTH + 1 + USED_WIDTH;
-const PANEL_MIN: usize = 42 + 1 + RIGHT_WIDTH;
+const OBSERVED_WIDTH: usize = 10;
+const RIGHT_WIDTH: usize = CATALOG_WIDTH + 1 + OBSERVED_WIDTH;
+const PANEL_MIN: usize = 40 + 1 + RIGHT_WIDTH;
 
 fn border(g: &Glyphs, width: usize) -> String {
     format!(
@@ -199,7 +199,7 @@ impl Dashboard {
         }
     }
 
-    fn detail_line(&self, layer: u8, g: &Glyphs) -> Line {
+    fn detail_line(&self, layer: u8, (open, close): (char, char)) -> Line {
         let c = &self.sample.traffic.counters;
         let (style, text) = if let Some(m) = self.measures(layer).nth(self.measure) {
             match m.names.get(self.offset.min(m.names.len().saturating_sub(1))) {
@@ -218,9 +218,9 @@ impl Dashboard {
             };
             (Style::Plain, value)
         };
-        Line::of(Style::Info, format!("{} ", g.vertical))
+        Line::of(Style::Info, format!("{open} "))
             .add(style, fit(&text, CENTER - 4))
-            .add(Style::Info, format!(" {}", g.vertical))
+            .add(Style::Info, format!(" {close}"))
     }
 
     fn wire_line(event: &Event, g: &Glyphs) -> Line {
@@ -254,37 +254,46 @@ impl Dashboard {
             return;
         }
         let v = g.vertical;
-        let label_width = if paired { 12 } else { 15 };
+        let table_width = if paired {
+            CATALOG_WIDTH
+        } else {
+            CENTER - OBSERVED_WIDTH - 1
+        };
+        let label_width = table_width - 15;
         let room = if paired {
             lines.push(
                 heading(g, CATALOG_WIDTH, "PQC CATALOG", true)
-                    .add(Style::Info, format!(" {} ", g.top.0))
-                    .add(Style::Title, "Used")
-                    .add(Style::Info, format!(" {}", g.top.1)),
+                    .add(Style::Info, format!(" {}", g.top.0))
+                    .add(Style::Title, "Observed")
+                    .add(Style::Info, g.top.1.to_string()),
             );
             lines.push(
                 Line::of(Style::Info, format!("{v} "))
                     .add(Style::Bold, format!("{:<label_width$} IDs  Share ", "Type"))
                     .add(Style::Info, format!("{v} {v}"))
-                    .add(Style::Bold, "  IDs ")
+                    .add(Style::Bold, "    IDs ")
                     .add(Style::Info, v.to_string()),
             );
             room - 1
         } else {
             lines.push(
                 Line::of(Style::Info, format!("{} ", g.middle.0))
-                    .add(Style::Bold, format!("{:<15} IDs  Share ", "PQC CATALOG"))
-                    .add(Style::Info, format!("{} {} ", g.middle.1, g.top.0))
-                    .add(Style::Title, "Used")
-                    .add(Style::Info, format!(" {}", g.top.1)),
+                    .add(Style::Bold, format!("{:<label_width$} IDs  Share ", "PQC CATALOG"))
+                    .add(Style::Info, format!("{} {}", g.middle.1, g.top.0))
+                    .add(Style::Title, "Observed")
+                    .add(Style::Info, g.top.1.to_string()),
             );
             room
         };
         let room = room - 1;
-        let table_width = if paired { CATALOG_WIDTH } else { CENTER - USED_WIDTH - 1 };
+        let observed_rule = if paired {
+            separator(g, OBSERVED_WIDTH)
+        } else {
+            format!("{}{} IDs {}", g.middle.0, g.rule.repeat(3), g.middle.1)
+        };
         lines.push(Line::of(
             Style::Info,
-            format!("{} {}", separator(g, table_width), separator(g, USED_WIDTH)),
+            format!("{} {observed_rule}", separator(g, table_width)),
         ));
         let mut row = |label: &str, counts: CatalogCounts| {
             let percent = share(counts.total as u64, self.sample.catalog_size as u64);
@@ -296,7 +305,7 @@ impl Dashboard {
                         format!("{label:<label_width$} {:>3} {percent:>6} ", counts.total),
                     )
                     .add(Style::Info, format!("{v} {v}"))
-                    .add(active, format!("{:>5} ", counts.used))
+                    .add(active, format!("{:>7} ", counts.used))
                     .add(Style::Info, v.to_string()),
             );
         };
@@ -479,27 +488,32 @@ impl Dashboard {
         let v = g.vertical;
         // Reserve the trailing margin for the last character on compact screens.
         let inner = width - 3;
-        let name_width = inner - 9 - 13;
-        let mut count = height;
+        let count = height - usize::from(height >= 4) - 2 * usize::from(height >= 3);
+        // Keep room for X25519+ML-KEM-768 on compact screens whenever the types allow it.
+        let mut events = self.sample.events.iter().take(count).rev();
+        let type_width = events
+            .clone()
+            .map(|event| components::lookup(event.name).0.len())
+            .max()
+            .unwrap_or(0)
+            .max(width.saturating_sub(30).clamp(10, 12));
+        let name_width = inner - 10 - type_width;
         if height >= 4 {
             lines.push(heading(g, width, "PQC EVENTS", width != CENTER));
-            count -= 1;
         }
         if height >= 3 {
             lines.push(
                 Line::of(Style::Info, format!("{v} "))
                     .add(
                         Style::Bold,
-                        format!("Time     {:<12} {:<name_width$}", "Type", "Algorithm"),
+                        format!("Time     {:<type_width$} {:<name_width$}", "Type", "Algorithm"),
                     )
                     .add(Style::Info, v.to_string()),
             );
             lines.push(Line::of(Style::Info, separator(g, width)));
-            count -= 2;
         }
         let zone = jiff::tz::TimeZone::system();
         // Show the most recent window in arrival order, appending at the bottom.
-        let mut events = self.sample.events.iter().take(count).rev();
         for i in 0..count {
             let mut line = Line::of(Style::Info, format!("{v} "));
             if let Some(event) = events.next() {
@@ -510,7 +524,7 @@ impl Dashboard {
                 let (kind, (classical, pqc)) = components::lookup(event.name);
                 line = line
                     .add(Style::Dim, format!("{time} "))
-                    .add(Style::Bold, format!("{kind:<12} "));
+                    .add(Style::Bold, format!("{kind:<type_width$} "));
                 let prefix = if classical == "-" {
                     String::new()
                 } else if classical.len() + pqc.len() + 3 <= name_width {
@@ -541,16 +555,10 @@ impl Dashboard {
         let log_width = width - RIGHT_WIDTH - 1;
         self.event_rows(&mut log, height - 1, log_width, g);
         self.catalog_rows(&mut catalog, height - 1, g, true);
-        let actions = if self.paused { "p resume" } else { "p pause " };
-        let shortcuts = format!("{actions}  h hex  c chart  ?  q quit");
-        log.push(
-            Line::of(Style::Info, g.bottom.0.to_string())
-                .add(Style::Dim, format!("{shortcuts:^w$}", w = log_width - 2))
-                .add(Style::Info, g.bottom.1.to_string()),
-        );
+        log.push(Line::of(Style::Info, border(g, log_width)));
         catalog.push(Line::of(
             Style::Info,
-            format!("{} {}", border(g, CATALOG_WIDTH), border(g, USED_WIDTH)),
+            format!("{} {}", border(g, CATALOG_WIDTH), border(g, OBSERVED_WIDTH)),
         ));
         debug_assert_eq!(log.len(), catalog.len());
         log.into_iter()
@@ -561,6 +569,23 @@ impl Dashboard {
                 left
             })
             .collect()
+    }
+
+    fn controls(&self, width: usize) -> Line {
+        let total = format!("{}/{} PQC IDs", self.sample.unique, self.sample.catalog_size);
+        let status = self.notice.as_deref().unwrap_or(&total);
+        let pause = if self.paused { "p resume" } else { "p pause" };
+        let keys = if self.notice.is_some() {
+            format!("{pause}  h hex  c chart  ? help  q quit")
+        } else if self.help {
+            "1-4 layer  j/k row  ,/. algo  +/- refresh  Tab reset  ? back".into()
+        } else {
+            format!("{pause}  h hex  c chart  d info  s save  ? help  q quit")
+        };
+        let gap = width.saturating_sub(keys.len() + status.len());
+        Line::of(Style::Plain, keys)
+            .add(Style::Plain, " ".repeat(gap))
+            .add(Style::Title, status)
     }
 
     fn client_summary(&self, width: usize) -> Line {
@@ -640,7 +665,7 @@ impl Dashboard {
         }
     }
 
-    fn stack(&self, rows: usize, g: &Glyphs, event_height: usize, side: usize) -> Vec<Line> {
+    fn stack(&self, rows: usize, g: &Glyphs, event_height: usize, side: usize, paired: bool) -> Vec<Line> {
         let mut lines = Vec::new();
         let mut room = rows.saturating_sub(FRAME_ROWS + event_height);
         // QUIC is the single Transport measure and fits on its heading.
@@ -652,14 +677,6 @@ impl Dashboard {
             }
             let selected = self.layer == Some(n);
             if n == APPLICATION && side >= 8 {
-                let left = side - 1;
-                let client = if left >= 17 {
-                    "CLIENT PQC OFFERS"
-                } else if left >= 10 {
-                    "CLIENT PQC"
-                } else {
-                    "CLIENT"
-                };
                 let server = if side >= 16 {
                     format!("{:<w$}Count", "SERVER PQC", w = side - 5)
                 } else if side >= 12 {
@@ -667,13 +684,12 @@ impl Dashboard {
                 } else {
                     format!("{:<w$}#", "Server", w = side - 1)
                 };
-                columns.push((
-                    lines.len(),
-                    Line::of(Style::Title, client),
-                    Line::of(Style::Title, server),
-                ));
+                columns.push((lines.len(), Line::of(Style::Title, server)));
             }
+            let detail = selected && self.detail && extra > 0;
+            let close_stack = paired && n == 1;
             if n <= 2 {
+                let (open, close) = if close_stack && !detail { g.bottom } else { g.middle };
                 let traffic = &self.sample.traffic;
                 let data = if n == 2 {
                     format!("{} pkt/s", compact(self.sample.packet_rate))
@@ -688,18 +704,18 @@ impl Dashboard {
                 let span = CENTER - 7 - name.len();
                 let rule = g.horizontal.to_string().repeat(span.saturating_sub(data.len()));
                 lines.push(
-                    Line::of(Style::Info, format!("{}{} ", g.middle.0, g.horizontal))
+                    Line::of(Style::Info, format!("{open}{} ", g.horizontal))
                         .add(if selected { Style::Title } else { Style::Bold }, name)
                         .add(Style::Info, format!(" {rule} "))
                         .add(Style::Plain, fit(&data, span.min(data.len())))
-                        .add(Style::Info, format!(" {}", g.middle.1)),
+                        .add(Style::Info, format!(" {close}")),
                 );
             } else {
                 if n == TRANSPORT
                     && side >= 8
                     && let Some(quic) = self.measures(TRANSPORT).next()
                 {
-                    columns.push((lines.len(), Line::default(), Self::server_summary(quic, side)));
+                    columns.push((lines.len(), Self::server_summary(quic, side)));
                 }
                 lines.push(self.layer_bar(n, name, selected, g));
             }
@@ -708,12 +724,7 @@ impl Dashboard {
                     break;
                 }
                 if side >= 8 {
-                    let client = if index == 0 {
-                        self.client_summary(side - 1)
-                    } else {
-                        Line::default()
-                    };
-                    columns.push((lines.len(), client, Self::server_summary(m, side)));
+                    columns.push((lines.len(), Self::server_summary(m, side)));
                 }
                 let (part, total) = m.used;
                 lines.push(measure_line(
@@ -726,8 +737,13 @@ impl Dashboard {
                 ));
                 room -= 1;
             }
-            if selected && self.detail && extra > 0 {
-                lines.push(self.detail_line(n, g));
+            if detail {
+                let edges = if close_stack {
+                    g.bottom
+                } else {
+                    (g.vertical, g.vertical)
+                };
+                lines.push(self.detail_line(n, edges));
                 extra -= 1;
             }
             if self.hex {
@@ -737,13 +753,27 @@ impl Dashboard {
                 }
             }
         }
-        if rows >= FRAME_ROWS {
+        if !paired && rows >= FRAME_ROWS {
             self.event_rows(&mut lines, event_height, CENTER, g);
             let remaining = rows - lines.len() - 1;
             self.catalog_rows(&mut lines, remaining, g, false);
             lines.push(self.bottom(g));
         }
-        for (i, client, server) in columns {
+        // Leave a row above the client summary without moving the layers or server counts.
+        let client_top = usize::from(columns.len() >= 3);
+        for (i, server) in columns {
+            let client = if i == client_top {
+                let title = match side - 1 {
+                    17.. => "CLIENT PQC OFFERS",
+                    10.. => "CLIENT PQC",
+                    _ => "CLIENT",
+                };
+                Line::of(Style::Title, title)
+            } else if i == client_top + 1 {
+                self.client_summary(side - 1)
+            } else {
+                Line::default()
+            };
             let mut line = Line::of(Style::Plain, " ".repeat((side - 1).saturating_sub(client.len())));
             line.0.extend(client.0);
             line = line.add(Style::Plain, "  ");
@@ -763,8 +793,9 @@ impl Dashboard {
         let body = rows - header;
         let requested = usize::from(self.detail) + if self.hex { self.sample.wire.len() } else { 0 };
         let spare = body.saturating_sub(base + requested);
-        // Extended 80x24: one status row, three chart rows, thirteen
-        // stack rows and seven rows shared by the three tables.
+        // At 80x24 the extended view fits one header, three chart rows,
+        // twelve layer rows, seven table rows and one line of controls.
+        // Paired tables reuse the stack's bottom status row for controls.
         let paired = width >= PANEL_MIN && spare >= 6;
         let chart = if !self.chart || spare < 3 || (width >= PANEL_MIN && spare < 9) {
             0
@@ -793,7 +824,7 @@ impl Dashboard {
         let x = width.saturating_sub(CENTER).div_ceil(2);
         let side = width.saturating_sub(CENTER + x + 1).min(42);
         let stack_rows = body - chart - if paired { free } else { 0 };
-        let stack = self.stack(stack_rows, g, events, side);
+        let stack = self.stack(stack_rows, g, events, side, paired);
         let mut frame = Vec::with_capacity(rows);
         if header != 0 {
             let line = self.header(width, g);
@@ -809,8 +840,7 @@ impl Dashboard {
                 frame.push(centered);
             }
         }
-        let gap = (rows - frame.len() - stack.len() - panels).div_ceil(2);
-        frame.resize_with(frame.len() + gap, Line::default);
+        // Keep the layers directly below the chart. Leave spare rows at the bottom.
         for line in stack {
             let pad = if line.len() > CENTER { x - side - 1 } else { x };
             let mut centered = Line::of(Style::Plain, " ".repeat(pad));
@@ -824,6 +854,9 @@ impl Dashboard {
                 centered.0.extend(line.0);
                 frame.push(centered);
             }
+            let mut footer = Line::of(Style::Plain, " ".repeat((width - panel_width).div_ceil(2)));
+            footer.0.extend(self.controls(panel_width).0);
+            frame.push(footer);
         }
         frame.resize_with(rows, Line::default);
         frame
@@ -909,7 +942,7 @@ mod tests {
     use super::*;
 
     fn visible_stack(view: &Dashboard, rows: usize) -> Vec<String> {
-        view.stack(rows, &UTF8, 0, 0)
+        view.stack(rows, &UTF8, 0, 0, false)
             .into_iter()
             .map(|line| {
                 assert_eq!(line.len(), CENTER);
@@ -945,40 +978,50 @@ mod tests {
             lines[0]
         );
         assert!(lines[1..4].iter().any(|line| line.ends_with('*')));
-        assert!(lines[4].contains("CLIENT PQC OFFERS") && lines[4].ends_with("SERVER PQC    Count"));
-        assert_eq!(lines[5][..20].trim(), "1");
+        assert!(
+            lines[4][..20].trim().is_empty()
+                && lines[5].contains("CLIENT PQC OFFERS")
+                && lines[4].ends_with("SERVER PQC    Count")
+        );
+        assert_eq!(lines[6][..20].trim(), "1");
         assert!(lines[5].ends_with("X25519MLKEM768    1"));
-        for line in &lines[4..17] {
+        for line in &lines[4..16] {
             assert!(matches!(line.chars().nth(20), Some('┏' | '┣' | '┃' | '┗')), "{line}");
             assert!(matches!(line.chars().nth(58), Some('┓' | '┫' | '┃' | '┛')), "{line}");
         }
-        assert!(lines[17].contains("PQC EVENTS") && lines[17].contains("PQC CATALOG"));
-        assert!(lines[17].ends_with("┓ ┏ Used ┓") && lines[23].ends_with("┛ ┗━━━━━━┛"));
-        assert!(lines[18].contains("Time     Type         Algorithm"));
-        assert!(lines[18].contains("Type         IDs  Share"));
+        assert!(lines[16].contains("PQC EVENTS") && lines[16].contains("PQC CATALOG"));
+        assert!(lines[16].ends_with("┓ ┏Observed┓") && lines[17].ends_with("┃    IDs ┃"));
+        assert!(lines[17].contains("Time     Type       Algorithm"));
+        assert!(lines[17].contains("Type         IDs  Share"));
         assert_eq!(
-            lines[19],
+            lines[18],
             format!(
                 "{} {} {}",
-                separator(&UTF8, 42),
+                separator(&UTF8, 40),
                 separator(&UTF8, 27),
-                separator(&UTF8, 8)
+                separator(&UTF8, 10)
             )
         );
         assert!(!lines.join("\n").contains("newest first"));
         for (line, prefix) in
-            lines[20..23]
+            lines[19..22]
                 .iter()
-                .zip(["Signature    MLDSA44", "Signature    ML-DSA-65", "Signature    MLDSA44"])
+                .zip(["Signature  MLDSA44", "Signature  ML-DSA-65", "Signature  MLDSA44"])
         {
             assert!(line.contains(prefix), "{line}");
         }
-        assert!(lines[20].contains("All KEMs") && lines[21].contains("All sigs."));
-        assert!(lines[22].contains("Total        307 100.0%"));
-        assert!(lines[19..].iter().all(|line| line.chars().count() == 79));
+        assert!(lines[19].contains("All KEMs") && lines[20].contains("All sigs."));
+        assert!(lines[21].contains("Total        307 100.0%"));
+        assert!(lines[18..].iter().all(|line| line.chars().count() == 79));
+        assert_eq!(
+            lines[22],
+            format!("{} {} {}", border(&UTF8, 40), border(&UTF8, 27), border(&UTF8, 10))
+        );
+        assert!(lines[23].starts_with("p pause") && lines[23].contains("q quit"));
+        assert!(lines[23].ends_with("/307 PQC IDs"));
         view.key(Key::ToggleChart);
         let expanded = screen(&view, 80, 24);
-        assert!(expanded[1].contains("APPLICATION") && expanded[22].contains("Stateful sig"));
+        assert!(expanded[1].contains("APPLICATION") && expanded[21].contains("Stateful sig"));
         assert!(
             view.frame(79, 24, &ASCII)
                 .iter()
@@ -1002,7 +1045,7 @@ mod tests {
         for cols in [80, 121] {
             let lines = screen(&view, cols, 24);
             assert!(lines[4].ends_with("Count"));
-            assert_eq!(lines[5][..(cols - CENTER) / 2].trim(), "129");
+            assert_eq!(lines[6][..(cols - CENTER) / 2].trim(), "129");
             assert!(lines[5].contains("115/139"));
             for (line, count) in lines[5..8].iter().zip(["114", "22", "5"]) {
                 assert_eq!(line.chars().count(), lines[4].chars().count());
@@ -1033,13 +1076,13 @@ mod tests {
         );
         let view = Dashboard::new(&stats);
         let lines = screen(&view, 80, 24);
-        assert!(lines[21].starts_with("┃ 23:07:05 Signature    ML-DSA-65"));
+        assert!(lines[20].starts_with("┃ 23:07:05 Signature  ML-DSA-65"));
         assert!(
-            lines[20].starts_with("┃ 23:07:04 Hybrid KEM   P-384+ML-KEM-1024"),
+            lines[19].starts_with("┃ 23:07:04 Hybrid KEM P-384+ML-KEM-1024"),
             "{}",
-            lines[20]
+            lines[19]
         );
-        assert!(lines[20].ends_with("┃ ┃    1 ┃"));
+        assert!(lines[19].ends_with("┃ ┃      1 ┃"));
     }
 
     #[test]
@@ -1069,8 +1112,8 @@ mod tests {
         view.history = [0.74, 0.75, 0.76].into();
         let lines = screen(&view, 80, 24);
         assert!(lines[1].starts_with("100%") && lines[2].starts_with(" 50%") && lines[3].starts_with("  0%"));
-        assert_eq!(lines[5][..20].trim(), "3");
-        assert!(lines[6..17].iter().all(|line| line.starts_with(&" ".repeat(20))));
+        assert_eq!(lines[6][..20].trim(), "3");
+        assert!(lines[7..16].iter().all(|line| line.starts_with(&" ".repeat(20))));
     }
 
     #[test]
@@ -1100,12 +1143,32 @@ mod tests {
         assert_eq!(view.history.len(), HISTORY);
         assert!(view.history[0] > 0.5);
         assert_eq!(view.sample.events.len(), MAX_EVENTS);
-        assert!(screen(&view, 80, 24)[20].contains("Hybrid KEM   X25519+ML-KEM-768"));
+        assert!(screen(&view, 80, 24)[20].contains("Hybrid KEM X25519+ML-KEM-768"));
         view.history = [0., 1., 0., 0., 0.5].into();
         let lines = screen(&view, 80, 24);
         assert!(lines[1].starts_with("100%") && lines[1].contains('/'));
         assert!(lines[2].ends_with('*') && lines[2].contains("||"));
         assert!(lines[3].starts_with("  0%") && lines[3].contains("\\-"));
+    }
+
+    #[test]
+    fn layers_follow_the_chart_or_header_without_blank_rows() {
+        for extended in [false, true] {
+            let stats = stats(extended);
+            fill(&stats);
+            let mut view = Dashboard::new(&stats);
+            for (cols, rows) in [(80, 24), (121, 34), (160, 60)] {
+                let lines = screen(&view, cols, rows);
+                let bottom = lines
+                    .iter()
+                    .position(|line| line.trim_start().starts_with("0% |"))
+                    .unwrap();
+                assert!(lines[bottom + 1].contains("APPLICATION"));
+                view.key(Key::ToggleChart);
+                assert!(screen(&view, cols, rows)[1].contains("APPLICATION"));
+                view.key(Key::ToggleChart);
+            }
+        }
     }
 
     #[test]
@@ -1125,7 +1188,7 @@ mod tests {
                     let heading = name;
                     let line = lines.iter().find(|s| s.contains(heading)).unwrap();
                     assert_eq!(
-                        line.chars().position(|c| matches!(c, '┏' | '┣')),
+                        line.chars().position(|c| matches!(c, '┏' | '┣' | '┗')),
                         Some((cols - CENTER) / 2),
                         "{line}"
                     );
@@ -1184,7 +1247,7 @@ mod tests {
         let stats = stats(true);
         let view = Dashboard::new(&stats);
         let lines = visible_stack(&view, 24);
-        assert!(lines[12].contains("PQC CATALOG     IDs  Share ┫ ┏ Used"));
+        assert!(lines[12].contains("PQC CATALOG   IDs  Share ┫ ┏Observed"));
         assert_eq!(view.sample.catalog.len(), 6);
         assert_eq!(view.sample.catalog_size, 307);
         for (line, (name, total, share)) in lines[14..20].iter().zip([
@@ -1195,7 +1258,7 @@ mod tests {
             ("Composite", 37, "12.1%"),
             ("Stateful sig", 6, "2.0%"),
         ]) {
-            assert_eq!(*line, format!("┃ {name:<15} {total:>3} {share:>6} ┃ ┃    0 ┃"));
+            assert_eq!(*line, format!("┃ {name:<13} {total:>3} {share:>6} ┃ ┃      0 ┃"));
         }
         assert!(lines[20].contains("0/307 unique PQC IDs used"));
         let compact = visible_stack(&view, 20);
@@ -1236,13 +1299,13 @@ mod tests {
         );
         let mut view = Dashboard::new(&stats);
         let lines = visible_stack(&view, 24);
-        assert!(lines[15].ends_with("┃ ┃    1 ┃"));
-        assert!(lines[16].ends_with("┃ ┃    1 ┃"));
+        assert!(lines[15].ends_with("┃ ┃      1 ┃"));
+        assert!(lines[16].ends_with("┃ ┃      1 ┃"));
         assert!(lines[20].contains("2/307 unique PQC IDs used"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let compact = visible_stack(&view, 20);
-        assert!(compact[14].ends_with("┃ ┃    1 ┃"));
+        assert!(compact[14].ends_with("┃ ┃      1 ┃"));
         assert!(compact[16].contains("FROZEN  2/307"));
         assert_eq!(Sample::read(&stats).unique, 3);
     }
@@ -1340,7 +1403,7 @@ mod tests {
         let text = visible_stack(&view, 24).join("\n");
         assert!(text.contains("0/0") && text.contains("Idle") && !text.contains("0.0%"));
         assert!(
-            view.stack(24, &ASCII, 0, 0)
+            view.stack(24, &ASCII, 0, 0, false)
                 .iter()
                 .all(|l| l.len() == CENTER && l.render(CENTER, false).is_ascii())
         );

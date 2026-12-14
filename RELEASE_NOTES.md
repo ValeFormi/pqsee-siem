@@ -1,3 +1,29 @@
+# PQSee 0.3.2
+
+## Interactive dashboard layout
+
+The four network layers now sit directly below the chart. A one-row margin above **Client PQC Offers** separates the client count from the chart axis.
+
+- Keyboard shortcuts and the distinct PQC ID count have their own line below the tables. Press `?` for more shortcuts.
+- **Observed IDs** shows how many distinct identifiers PQSee has seen in each catalog category. Repeated observations count once.
+- At 80×24, the dashboard still shows three recent events. Press `c` to hide the chart and see six events and all six catalog types.
+
+[Dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.2/src/getting-started/README.md#interactive-dashboard) · [PQSee 0.3.2 on crates.io](https://crates.io/crates/pqsee/0.3.2)
+
+## Download PQSee 0.3.2
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-0.3.2-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-0.3.2-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-0.3.2-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-0.3.2-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-0.3.2-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.2/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-0.3.2-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.2/pqsee-source.zip) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.1
 
 ## Interactive PQC dashboard
