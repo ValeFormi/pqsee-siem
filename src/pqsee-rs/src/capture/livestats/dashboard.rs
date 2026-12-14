@@ -994,7 +994,7 @@ impl Dashboard {
             } else if split {
                 rule.mark(divider, g.tee.0);
                 rule.title(1, title("RECENT PQC EVENTS"));
-                rule.title(divider + 1, title("PQC IDS SEEN"));
+                rule.title(divider + 1, title("PQC IDs SEEN"));
                 frame.push(rule.line());
                 let catalog = self.catalog_lines(panel);
                 for (event, catalog) in self.event_lines(panel, events).into_iter().zip(catalog) {
@@ -1174,7 +1174,7 @@ mod tests {
         assert!(lines[5].contains("key exchanges"));
         assert!(lines[15].contains("4,180 IP packets · 0 pkt/s"));
         assert!(lines[16].contains("Ethernet · 4,200 frames · 4.2 MB"));
-        assert!(lines[17].starts_with("┣━ RECENT PQC EVENTS ━") && lines[17].contains("┳━ PQC IDS SEEN ━"));
+        assert!(lines[17].starts_with("┣━ RECENT PQC EVENTS ━") && lines[17].contains("┳━ PQC IDs SEEN ━"));
         for (line, (event, catalog)) in lines[18..22].iter().zip([
             ("Signature    ML-DSA-65", "All KEMs       2 of 111"),
             ("Signature    MLDSA44", "All sigs.      2 of 196"),
@@ -1296,7 +1296,7 @@ mod tests {
         view.refresh_sample(&stats);
         assert!(view.history.is_empty());
         assert!(screen(&view, 80, 24)[2].contains("Waiting for protocol records"));
-        assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("PQC IDS SEEN"));
+        assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("PQC IDs SEEN"));
         assert!(screen(&view, 80, 24)[18].contains("Waiting for PQC use"));
         stats.record(Kind::Ssl, r#"{"client_curves":[4588],"curve":"x25519"}"#);
         view.refresh_sample(&stats);
@@ -1353,7 +1353,7 @@ mod tests {
             for rows in [4, 15, 20, 23, 24, 25, 26, 27, 28, 30, 32, 34, 40, 60] {
                 let lines = screen(&view, cols, rows);
                 let text = lines.join("\n");
-                assert!(text.matches("PQC IDS SEEN").count() <= 1 && text.matches("RECENT PQC EVENTS").count() <= 1);
+                assert!(text.matches("PQC IDs SEEN").count() <= 1 && text.matches("RECENT PQC EVENTS").count() <= 1);
                 let fw = (cols - 1).min(MAX_WIDTH);
                 let left = (cols - 1 - fw) / 2;
                 for (_, name, _) in LAYERS {
@@ -1362,7 +1362,7 @@ mod tests {
                     assert_eq!(line.chars().count(), left + fw, "{line}");
                 }
                 if cols >= 80 && rows >= 24 {
-                    assert!(text.contains("PQC IDS SEEN") && text.contains("RECENT PQC EVENTS"));
+                    assert!(text.contains("PQC IDs SEEN") && text.contains("RECENT PQC EVENTS"));
                     assert!(text.contains("very-long-alg"), "{text}");
                 }
             }

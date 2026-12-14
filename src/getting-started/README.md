@@ -117,7 +117,7 @@ The dashboard reads from top to bottom in one 80×24 frame.
 ┃  TRANSPORT (QUIC)          0/1 ░░░░░░   0.0%       0/1 No PQC             0 ┃
 ┃  INTERNET           4,180 IP packets · 0 pkt/s                              ┃
 ┃  LINK               Ethernet · 4,200 frames · 4.2 MB · 0.0 kbit/s           ┃
-┣━ RECENT PQC EVENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━ PQC IDS SEEN ━━━━━━━━━━┫
+┣━ RECENT PQC EVENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━ PQC IDs SEEN ━━━━━━━━━━┫
 ┃ 14:02:31 Hybrid KEM   X25519+ML-KEM-768           ┃ All KEMs       2 of 111 ┃
 ┃ 14:02:33 Signature    ML-DSA-65                   ┃ All sigs.      2 of 196 ┃
 ┃                                                   ┃ Total          4 of 307 ┃
@@ -144,7 +144,7 @@ An offer alone cannot confirm that a server received or selected an algorithm.
 
 **RECENT PQC EVENTS** lists the newest events at the bottom, with time, catalog type and algorithm. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`. Types use the detailed catalog categories, including KEM, Hybrid KEM and Signature. A hybrid such as `X25519MLKEM768` appears as `X25519+ML-KEM-768`. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
 
-**PQC IDS SEEN** counts distinct identifiers observed in Application and Transport against the 307 post-quantum and hybrid identifiers in the built-in catalog. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total. When the panel has room, for example after `c` hides the chart, it lists all six catalog types. Otherwise it combines them into KEMs and signatures. Narrower terminals stack the two panels.
+**PQC IDs SEEN** counts distinct identifiers observed in Application and Transport against the 307 post-quantum and hybrid identifiers in the built-in catalog. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total. When the panel has room, for example after `c` hides the chart, it lists all six catalog types. Otherwise it combines them into KEMs and signatures. Narrower terminals stack the two panels.
 
 The last line shows the most useful keys and the total number of PQC IDs seen. Press `?` to replace the panels with the full key list.
 
