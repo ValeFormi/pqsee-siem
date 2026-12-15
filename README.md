@@ -22,6 +22,14 @@
 
 **PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates.
 
+It helps network operators and security teams answer four questions:
+- **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
+- **Adoption:** What percentage of observed connections use post-quantum key exchange?
+- **Deployment:** Which algorithms are advertised by clients and which are actually negotiated?
+- **Migration:** How is PQC adoption changing over time?
+
+Use PQSee to build a network-based cryptographic inventory, establish a migration baseline and track progress toward post-quantum readiness.
+
 - **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#2-live-capture) separates client offers from the algorithms peers use.
 - **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
 
