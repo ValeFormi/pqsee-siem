@@ -114,7 +114,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 
 </details>
 
-## 3. Analyze captures or Zeek logs
+## 3. Analyze packet captures or Zeek logs
 
 This step does not need administrator rights.
 
