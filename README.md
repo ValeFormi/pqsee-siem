@@ -33,9 +33,9 @@ PQSee supports three ways to analyze network traffic.
 
 | Input | Best suited for |
 |---|---|
-| **Existing Zeek logs** | Organizations with network security monitoring infrastructure that want to measure historical and ongoing adoption. |
-| **Packet captures (PCAPs)** | Network engineers analyzing previously collected traffic or testing specific applications. |
-| **Live capture** | Users who want to observe cryptographic negotiations in real time on a selected network interface. |
+| **Zeek logs** | Organizations that use Zeek and want to measure historical and ongoing adoption. |
+| **Packet captures (PCAPs)** | Network engineers analyzing traffic or testing specific applications. |
+| **Live capture** | Users who want to observe cryptographic negotiations in real time on a network interface. |
 
 No existing Zeek deployment is required to get started.
 
