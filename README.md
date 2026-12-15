@@ -90,7 +90,9 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 
 ## Getting started
 
-Start in an empty, writable folder. Each one-liner downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) and verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS). You can compile PQSee from source as well.
+The [Getting Started guide](src/getting-started/README.md) walks you through setup and your first report. The commands below are a quick reference.
+
+Start in an empty, writable folder. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) and verifies it against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS). You can also [build PQSee from source](src/getting-started/README.md#build-from-source).
 
 <details>
 <summary><strong>1. Installing PQSee</strong></summary>
