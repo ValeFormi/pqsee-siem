@@ -47,12 +47,85 @@ No existing Zeek deployment is required.
   <br>
   <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"><strong>Register for the webinar: Thursday, December 17, 12:00 p.m. CT</strong></a>
 </p>
+## Getting started
 
+Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:
+
+**macOS, Linux and WSL 2**
+
+<!-- pqsee:sample -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh sample
+```
+
+**Windows CMD or PowerShell**
+
+<!-- pqsee:sample -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd sample"
+```
+
+**Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
+
+<details>
+<summary><strong>All commands</strong></summary>
+
+Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+
+**Install only**
+
+<!-- pqsee:install -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh
+```
+
+<!-- pqsee:install -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd"
+```
+
+**Analyze a packet capture or Zeek logs** (JSON format)
+
+<!-- pqsee:analyze -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh analyze /path/to/zeek-logs
+```
+
+<!-- pqsee:analyze -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+```
+
+**Capture live traffic** (needs administrator rights)
+
+<!-- pqsee:live -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh live --duration 60
+```
+
+<!-- pqsee:live -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd live --duration 60"
+```
+
+**Create a [community report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional)** (needs administrator rights, and looks up your approximate location through [IPinfo](https://ipinfo.io/))
+
+<!-- pqsee:community -->
+```sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh community --duration 60
+```
+
+<!-- pqsee:community -->
+```cmd
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd community --duration 60"
+```
+
+</details>
 ## What PQSee Measures
 
 PQSee recognizes [307 PQC identifiers across 36 algorithm families](CATALOG.md), including standardized, experimental and hybrid algorithms.
 
-The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in Europe, Russia, the Middle East and Asia.
+The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in China, South Korea and Japan.
 
 <details>
 <summary><strong>Sovereign PQC</strong></summary>
@@ -60,7 +133,7 @@ The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-si
 In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
 
 </details>
-
+PQSee looks for PQC in these log fields. DNSSEC results need the `--extended` option.
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
 | TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
@@ -89,120 +162,8 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 
-## Getting started
 
-The [Getting Started guide](src/getting-started/README.md) walks you through setup and your first report. The commands below are a quick reference.
-
-Start in an empty, writable folder. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) and verifies it against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS). You can also [build PQSee from source](src/getting-started/README.md#build-from-source).
-
-<details>
-<summary><strong>1. Installing PQSee</strong></summary>
-
-The install command prints `pqsee 0.3.9` and leaves `pqsee` or `pqsee.exe` in the current folder. No Rust, Python or Zeek installation is required.
-
-**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
-
-<!-- pqsee:install -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh
-```
-
-**Windows CMD or PowerShell** (x64)
-
-<!-- pqsee:install -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd"
-```
-
-</details>
-
-<details>
-<summary><strong>2. Analyzing logs: the synthetic sample or your own</strong></summary>
-
-Run PQSee on the [synthetic Zeek logs](data/sample). The command also checks the sample archive before extracting it. On macOS, Linux and WSL 2 you need `unzip`.
-
-<!-- pqsee:sample -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh sample
-```
-
-<!-- pqsee:sample -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd sample"
-```
-
-The sample shows PQC key exchange in **2 of 3 TLS connections (66.7%)** and **2 of 4 SSH sessions (50%)**. These percentages count records that name a key exchange. The [sample packet captures](data/pqc-pcaps/README.md) cover additional algorithms and protocols.
-
-Replace `/path/to/zeek-logs` or `C:\zeek-logs` with the path to [your own Zeek logs](src/getting-started/DETAILS.md#8-your-own-captures-and-logs) or a packet capture. An optional second path names the results folder (`pqsee-results` by default).
-
-<!-- pqsee:analyze -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh analyze /path/to/zeek-logs
-```
-
-<!-- pqsee:analyze -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd analyze C:\zeek-logs"
-```
-
-Once PQSee is installed, run `./pqsee analyze PATH --summary` or `.\pqsee.exe analyze PATH --summary`. For a Windows path with spaces, use the direct form with quotes, such as `.\pqsee.exe analyze "C:\Zeek logs" --summary`.
-
-</details>
-
-<details>
-<summary><strong>3. Running the live view on your own traffic</strong></summary>
-
-The command opens the [interactive dashboard](src/getting-started/README.md#interactive-dashboard) on the default network interface for 60 seconds, then writes the report. On macOS, Linux and WSL 2, `sudo` may ask for your password. On Windows, open Command Prompt or PowerShell **as Administrator**.
-
-<!-- pqsee:live -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh live --duration 60
-```
-
-<!-- pqsee:live -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd live --duration 60"
-```
-
-<details>
-<summary>Tips for Live Capture</summary>
-
-Open a new HTTPS connection during the capture. For a two-minute capture, change `--duration 60` to `--duration 120`. Press `?` in the dashboard for its keys and `q` to finish early. Without a terminal, PQSee prints the live view as lines instead. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution, because WSL 2 only sees traffic on its own interface.
-
-</details>
-
-If PQSee is already installed, run `sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 60` or, as Administrator, `.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 60`.
-
-</details>
-
-<details>
-<summary><strong>4. Creating an adoption report and comparing it with published rates</strong></summary>
-
-The [community report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) command captures 60 seconds on the default interface and prints live updates. It leaves out `--tui` so you can review the CSV and answer the sharing prompt after capture.
-
-PQSee asks [IPinfo](https://ipinfo.io/) for your approximate location. IPinfo sees your public IP. The CSV includes the location and [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details).
-
-**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
-
-<!-- pqsee:community -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh community --duration 60
-```
-
-**Windows CMD or PowerShell** (open it **as Administrator**)
-
-<!-- pqsee:community -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd community --duration 60"
-```
-
-Press **Enter** to keep the report local. Choosing **y** opens a prefilled GitHub issue and sends the CSV to GitHub in the URL. Creating the issue makes the report public.
-
-Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9-published-baselines-for-comparison) using the same protocol, time period, and denominator. For the NCSA OpenSSH comparison, use the SSH `hybrid_key_exchange` row in [daily-adoption.csv](src/getting-started/DETAILS.md#daily-adoptioncsv) and calculate `100 × pqc_records / log_records_in_scope`. The sample gives 50% (2 of 4). Use your own traffic to measure adoption at your site.
-
-</details>
-
-### Live PQC capture
+## Live PQC capture
 
 ![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
 
