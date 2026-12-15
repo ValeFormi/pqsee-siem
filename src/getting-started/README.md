@@ -164,38 +164,18 @@ You can also [share by Box or email](../../community-pqc-adoption/README.md#shar
 
 ## Build from Source
 
-Build [PQSee 0.3.9 from crates.io](https://crates.io/crates/pqsee/0.3.9) with Rust 2024. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
-
-**macOS, Linux and WSL 2** (installs Rust with rustup if needed)
+With [Rust](https://rustup.rs/) and a [C compiler](DETAILS.md#install-pqsee-on-linux-macos-or-windows) installed, run:
 
 ```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env" && cargo install --locked --version 0.3.9 pqsee && pqsee --version
+cargo install --locked --version 0.3.9 pqsee
 ```
-
-**Windows CMD or PowerShell** (accept the Visual Studio C++ build tools if prompted)
-
-```cmd
-winget.exe install --id Rustlang.Rustup -e
-```
-
-Reopen Command Prompt or PowerShell so `cargo` is available, then run:
-
-```cmd
-cmd /c "cargo install --locked --version 0.3.9 pqsee && pqsee --version"
-```
-
-To build a checkout of the repository instead, run `cargo install --locked --path src/pqsee-rs` from its root.
 
 ## Troubleshooting and details
 
-- **Missing `winget` on Windows?** Install [App Installer](https://apps.microsoft.com/detail/9nblggh4nns1) from the Microsoft Store.
-- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip libdigest-sha-perl`. On Windows, use the built-in `curl.exe`, `certutil.exe` and `tar.exe` commands.
-- **Build failed?** PQSee uses the Rust 2024 edition. Check the [compiler and build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for your system.
-- **No report after capture?** If PQSee prints `Found no SSH, TLS, X.509 or DNSSEC records`, it has no records to summarize. Start the capture again and open a new HTTPS connection on the selected interface, or [replay the sample capture](#interactive-dashboard).
-- **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
-- **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Command Prompt or PowerShell as Administrator.
-- **Windows capture fails?** Use PQSee 0.2.2 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.
-- **Want a longer capture?** Omit `--duration 60` and press Ctrl+C to finish. If the output folder already exists, PQSee adds a number to the new folder.
-- **Windows cannot find `python`, `uv` or `cargo`?** Reopen Command Prompt or PowerShell after installing it so the new command is on `PATH`.
+- **`Found no SSH, TLS, X.509 or DNSSEC records`:** no new connection started during the capture. Run it again and open a website while it runs.
+- **Still nothing:** check the interface on the `Listening on` line. A VPN can change the default. List interfaces with `ip -br link` (Linux), `ifconfig -l` (macOS) or `netsh interface show interface` (Windows).
+- **WSL 2:** PQSee sees only traffic inside WSL. To capture Windows traffic, run the Windows version.
+- **Windows capture fails:** run `pktmon status` to check whether another Packet Monitor session is running.
+- **Missing `curl` or `unzip`:** on Ubuntu or Debian, run `sudo apt install curl unzip`.
 
-See [the sample live report](DETAILS.md#2-a-live-pqc-handshake-on-a-network-interface), [how to read a packet capture](DETAILS.md#1-pqc-in-a-raw-packet-capture), [the CSV files](DETAILS.md#7-output-files), or [more troubleshooting](DETAILS.md#error-messages).
+For more, see [PQSee in detail](DETAILS.md) and its list of [error messages](DETAILS.md#error-messages).
