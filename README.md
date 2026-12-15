@@ -37,7 +37,15 @@ PQSee supports three ways to analyze network traffic.
 | **Packet captures (PCAPs)** | Network engineers analyzing traffic or testing specific applications. |
 | **Live capture** | Users who want to observe cryptographic negotiations in real time on a network interface. |
 
-No existing Zeek deployment is required to get started.
+No existing Zeek deployment is required.
+
+**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first report.
+
+<p align="center">
+  <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"><img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC."></a>
+  <br>
+  <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"><strong>Register for the webinar: Thursday, December 17, 12:00 p.m. CT</strong></a>
+</p>
 
 ## What PQSee Measures
 
