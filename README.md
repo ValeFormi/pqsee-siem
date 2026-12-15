@@ -50,8 +50,8 @@ PQSee identifies post-quantum and hybrid cryptographic algorithms across multipl
 | SSH key exchange and server host keys | `ssh.log` | `kex_alg`, `host_key_alg` |
 | DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` |
  
-- **The live dashboard** distinguishes algorithms offered by clients from those negotiated by peers.  [live dashboard](src/getting-started/README.md#2-live-capture) 
-- **Track your migration.** CSV reports provide daily counts and percentages for tracking adoption over time. [CSV reports](src/getting-started/DETAILS.md#7-output-files).
+- **[Live dashboard](src/getting-started/README.md#2-live-capture)** — Distinguish algorithms offered by clients from those actually negotiated.
+- **[CSV reports](src/getting-started/DETAILS.md#7-output-files)** — Track daily PQC adoption counts and percentages over time.
 
 
 ## Understanding PQSee's Results
