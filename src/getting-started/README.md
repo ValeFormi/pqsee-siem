@@ -47,35 +47,46 @@ Each run also saves CSV files in `pqsee-results`, then `pqsee-results-2`, and so
 
 ## 2. Live capture
 
-In an empty, writable folder, run the command for your platform. It downloads and verifies [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), then opens the [interactive dashboard](#interactive-dashboard) on the default interface for 60 seconds.
+This opens the dashboard on your default interface for 60 seconds. On Windows, use a terminal opened **as Administrator**.
 
-**macOS, Linux and WSL 2** (use your Linux terminal in WSL 2)
-
-<!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh live --duration 60
+sudo ./pqsee analyze -i auto --live --tui --extended --duration 60
 ```
 
-**Windows CMD or PowerShell** (open it **as Administrator**)
+**Start a new connection while it runs.** PQSee only sees connections that begin during the capture. Open a website, or run `curl -I https://github.com` in a second terminal.
 
-<!-- pqsee:live -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd live --duration 60"
-```
-
-For two minutes, change `--duration 60` to `--duration 120`. For a packet limit, replace it with `--packets 5000`. If you already have the binary, run `sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 60` or, as Administrator, `.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 60`.
-
-Open a new HTTPS connection while the dashboard is running. For example, run `curl -I https://github.com` in a second terminal (`curl.exe -I https://github.com` on Windows). Wait for the handshake to appear before pressing `q` to finish early. PQSee updates the display every second and saves the CSV files in `pqsee-results`.
-
-![PQSee 0.3.7 in the NEON theme showing TLS and QUIC algorithm details, header bytes and upgrade targets during a loopback capture](demo/live-en0.svg)
-
-*The real PQSee 0.3.7 dashboard, in the NEON theme, during a 30-second loopback capture. [Watch the GIF](demo/live-en0.gif).*
+| To | Do this |
+| --- | --- |
+| Choose an interface | Replace `auto` with its name, such as `eth0`, `en0` or `"Wi-Fi"` |
+| Measure more than one computer | Run PQSee on a machine that receives mirrored traffic (a SPAN port or tap), and choose that interface |
+| Run longer | Change `60`, or leave out `--duration 60` and press `q` to stop |
+| Get plain text instead of the dashboard | Leave out `--tui` |
 
 ### Interactive dashboard
 
-Try the dashboard without capture privileges. This command installs PQSee and replays [real PQC handshakes](../../data/pqc-pcaps/real) recorded in a packet capture.
+![The PQSee dashboard during a test capture, showing TLS and QUIC algorithm details, header bytes and upgrade targets](demo/live-en0.svg)
 
-**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
+- **OFFERED** is how often clients offered PQC.
+- **PQC IN USE** is how often PQC was actually negotiated. This is your adoption rate.
+- **TOP ALGORITHM** is the most common algorithm on that row: `✓` for PQC, `✗` for classical.
+
+**Press `t` to see what to upgrade.** PQSee lists each server it saw and which side is holding back PQC:
+
+| Upgrade | Meaning | What to do |
+| --- | --- | --- |
+| `server` | The client offered PQC, but the server chose a classical key exchange | Update the server’s TLS library or OpenSSH, or enable its hybrid groups |
+| `client` | The client did not offer PQC | Update the browser, library or SSH client |
+| `?` | PQSee could not see the client’s offer | Check both sides |
+| `none` | The connection already uses PQC | Nothing |
+
+Other useful keys: `d` lists the algorithms on a row, `r` hides server names and addresses before you take a screenshot, `?` shows more keys, and `q` quits and saves.
+
+<details>
+<summary><strong>Try the dashboard with a recording (no administrator rights)</strong></summary>
+
+This replays [recorded handshakes](../../data/pqc-pcaps/real) in a little over a minute.
+
+**macOS, Linux and WSL 2**
 
 <!-- pqsee:replay -->
 ```sh
@@ -89,124 +100,41 @@ curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/in
 cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.9/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
-The full replay processes 2,294 packets. With `--extended`, the final summary shows PQC key exchange in 21 of 70 TLS connections and 4 of 7 SSH sessions.
+</details>
 
-To replay your own recording, run `./pqsee analyze capture.pcap --live --tui --extended` or `.\pqsee.exe analyze capture.pcap --live --tui --extended` on Windows. The command in [Live capture](#2-live-capture) opens the same dashboard on your network interface. Press `q` to finish.
+<details>
+<summary><strong>How PQSee counts</strong></summary>
 
-The dashboard reads from top to bottom in one 80×24 frame.
+- A record with several PQC algorithms counts once.
+- Client offers never count as PQC in use.
+- Each percentage divides PQC records by the records that name an algorithm. A dash means there are none yet.
+- The APPLICATION row combines TLS and SSH key exchanges. QUIC has its own row.
+- **Unique PQC Seen** counts different algorithms, out of the 307 identifiers in the [catalog](../../CATALOG.md).
+- With Encrypted Client Hello, PQSee shows the server’s address instead of its name.
 
-```text
-┏━ PQSee 0.3.3 · LIVE en0 · 00:01:12 ━━━━━━━━━━━━━ PQC records 6/10 · 60.0% ━┓
-┃ 100% │ PQC share of records over time  .       .       .       .       .    ┃
-┃  50% │ .       .       .       .       .       .       .       .       .  * ┃
-┃   0% │ .       .       .       .       .       .       .       .       .    ┃
-┣━ LAYER ━━━━━━━━━━━━━━━ OFFERED ━━━━━ PQC IN USE ━━━━━━ TOP ALGORITHM ━━━━━━━┫
-┃  APPLICATION               1/2 ████░░  66.7%       2/3 key exchanges        ┃
-┃    TLS key exchange        1/2 ███░░░  50.0%       1/2 ✓X25519MLKEM768    1 ┃
-┃    SSH key exchange          - ██████ 100.0%       1/1 ✓mlkem768x25519-s~ 1 ┃
-┃    ...                                                                      ┃
-┃  TRANSPORT (QUIC)          0/1 ░░░░░░   0.0%       0/1 ✗x25519            1 ┃
-┃  INTERNET           4,180 IP packets · 0 pkt/s                              ┃
-┃  LINK               Ethernet · 4,200 frames · 4.2 MB · 0.0 kbit/s           ┃
-┣━ RECENT PQC EVENTS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━ Unique PQC Seen ━━━━━━━┫
-┃ 14:02:33 Signature    ML-DSA-65                   ┃ All KEMs       2 of 111 ┃
-┃ 14:02:31 Hybrid KEM   X25519+ML-KEM-768           ┃ All sigs.      2 of 196 ┃
-┃                                                   ┃ Total          4 of 307 ┃
-┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┻━━━━━━━━━━━━━━━━━━━━━━━━━┛
-↑↓ select  d details  t targets  p pause  ? help  q quit  4/307 Unique PQC Seen
+</details>
+
+## 3. Analyze captures or Zeek logs
+
+This step does not need administrator rights.
+
+**Packet capture** (`.pcap` or `.pcapng`)
+
+```sh
+./pqsee analyze capture.pcap --extended
 ```
 
-The top border shows the version, capture mode and interface, elapsed time, and the share of records using PQC across the Application and Transport layers. Application records are the TLS, SSH, X.509 and DNSSEC log records. Transport records are the QUIC server key shares, counted as they pass. The chart below it plots that cumulative share on a fixed 0–100% scale. Each refresh adds one point at the right edge. A record with several PQC algorithms counts once. Client offers alone do not count.
+`--extended` adds QUIC, DNSSEC and client offers.
 
-The layer table lists Application first, then Transport, Internet and Link, as in the TCP/IP model. Its columns separate client offers from observed use.
+**Zeek logs** (a folder with `ssl.log`, `ssh.log` or `x509.log`)
 
-- **OFFERED** counts TLS, QUIC and SSH records whose client offered at least one PQC or hybrid algorithm. It appears with `--extended`, and each qualifying record counts once even when several client lists include PQC. A dash means no client offers yet. Rows without client offers, such as X.509, leave it blank.
-- **PQC IN USE** shows a bar, a percentage and the PQC count out of all observations for the measure. For example, 114 PQC key exchanges out of 139 observed TLS key exchanges gives 82.0%. A dash means there are no observations yet. The Application row combines TLS and SSH key exchanges, and the Transport row shows QUIC server key exchanges.
-- **TOP ALGORITHM** shows the most frequently observed PQC algorithm on that row and its count. If several algorithms appear, the PQC IN USE count can exceed this count. A mark before the name says which kind it is: `✓` for PQC and `✗` for classical, or `+` and `-` in a terminal without Unicode. A row without PQC names its most frequent classical algorithm in yellow, such as `x25519` or `ecdsa_secp256r1_sha256`: the algorithm that PQC should replace. Press `d` and use `,` or `.` to list the others.
-
-An offer alone cannot confirm that a server received or selected an algorithm.
-
-| Key | TCP/IP layer | OSI layers | Measures |
-| --- | --- | --- | --- |
-| `4` | Application | 7–5 | TLS, X.509, SSH and DNSSEC |
-| `3` | Transport | 4 | QUIC key exchange |
-| `2` | Internet | 3 | Packets per second |
-| `1` | Link | 2–1 | Link type and throughput |
-
-**RECENT PQC EVENTS** lists the newest events first by record time, with time, server, catalog type and algorithm. The server column holds the server name or address and port, when the record names one and the panel has room; `r` masks it. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`. Types use the detailed catalog categories, including KEM, Hybrid KEM and Signature. A hybrid such as `X25519MLKEM768` appears as `X25519+ML-KEM-768`. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
-
-**Unique PQC Seen** counts distinct identifiers observed in Application and Transport against the 307 post-quantum and hybrid identifiers in the built-in catalog. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total. When the panel has room, for example after `c` hides the chart, it lists all six catalog types. Otherwise it combines them into KEMs and signatures. Narrower terminals stack the two panels.
-
-#### Upgrade targets
-
-Press `t` to replace the bottom panels with **UPGRADE TARGETS**, the servers of the TLS, QUIC and SSH key exchanges. Each row shows a server name, or an address when the handshake names none, with its port. It also shows the PQC key exchange the client offered, the key exchange the server chose, who should upgrade and how many handshakes match.
-
-```text
-┣━ UPGRADE TARGETS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ t closes ━┫
-┃ SERVER              PROTO CLIENT OFFERED   SERVER CHOSE       UPGRADE COUNT ┃
-┃ api.example.com:443 TLS   X25519MLKEM768   x25519             server      3 ┃
-┃ legacy.example~:443 TLS   no PQC           secp256r1          client      1 ┃
-┃ [2001:db8::5]:22    SSH   -                curve25519-sha256  ?           1 ┃
+```sh
+./pqsee analyze /path/to/zeek-logs --summary
 ```
 
-- **server**: the client offered PQC, but the server chose a classical key exchange. Upgrade the server's TLS library or OpenSSH, or enable its hybrid groups.
-- **client**: the client offered no PQC key exchange. Upgrade the browser, library or SSH client.
-- **?**: the record has no client list, so either side may need the upgrade. Use `--extended` to keep client offers.
-- **none**: the key exchange already uses PQC.
+The logs must be in JSON format. If PQSee rejects them, [change Zeek’s log format](DETAILS.md#error-messages).
 
-Servers to upgrade come first, then the most frequent. Press `r` to mask server names and addresses, for example before a screenshot or `s` snapshot. TLS 1.3 encrypts certificates, so the table covers key exchanges only. With Encrypted Client Hello, the table shows the server address instead of its name.
-
-#### NEON theme
-
-Press `v` to switch to the NEON theme, or start in it with `PQSEE_THEME=neon`. It keeps the layout and colors and changes the drawing: rounded frames, segmented bars and a step trace in the chart. With `sudo`, pass the variable through: `sudo env PQSEE_THEME=neon ./pqsee analyze -i auto --live --tui --extended`. Terminals without Unicode keep the ASCII frame.
-
-#### MATRIX theme
-
-Press `v` again, or start with `PQSEE_THEME=matrix`, for green text on a black background. Titles are white, PQC algorithms bright green and classical algorithms red. The frames are square, the bars shaded, and half-width katakana fall behind the chart trace. The layout and the numbers are the same as in the other themes.
-
-The last line shows the most useful keys and the total number of unique PQC identifiers seen. Press `?` to replace the panels with the full key list.
-
-Use the arrow keys or `j`/`k` to move the cursor through every row of the table. Press `d` to list the algorithms observed on the selected row, with each algorithm's share and count, and `,` or `.` to scroll that list. Press `h` to show up to four bytes from each recent algorithm header, such as `TLS server X25519MLKEM768 … 11 ec 04 60`. Press Tab to close details and hex and return the cursor to the top.
-
-| Key | Action |
-| --- | --- |
-| Up/down or `k`/`j` | Move the cursor through the table rows |
-| `1`–`4` | Jump to a layer |
-| Left/right or `[`/`]` | Previous or next layer |
-| `d` | List the selected row's algorithms |
-| Page Up/Down or `,`/`.` | Scroll that list |
-| `h` | Toggle algorithm header bytes |
-| `c` | Toggle the PQC chart |
-| `p` | Freeze or resume the display while capture continues |
-| `+`/`-` | Refresh faster or slower |
-| `t` | Show the upgrade targets in place of the recent events |
-| `r` | Mask or show server names and addresses |
-| `v` | Cycle through the classic, NEON and MATRIX themes |
-| `s` | Write the displayed frame to `pqsee-live-snapshot.txt` |
-| Tab | Reset the view |
-| `?` | Show or hide the full key list |
-| `q` or Ctrl-C | Finish and save results |
-
-Both `analyze` and `capture` accept `--live --tui`. With `--system-info`, system information appears in the final report. Redirecting input or diagnostic output switches to the printed view.
-
-In the [30-second demo](demo/live-en0.gif) above, PQSee runs in the NEON theme and captures TLS, SSH, DNSSEC and QUIC handshakes replayed over local sockets on `lo0`. Press `d` to expand TLS key exchange, then `3` to see the QUIC algorithms. Seven of the 15 QUIC server key shares were hybrid, so **TRANSPORT (QUIC)** ends at 46.7%. Press Tab to return to the overview, `h` to show header bytes and `t` to list the upgrade targets.
-
-The **TLS 1.2 signature** row ends with 36/67 offered and 0/27 in use. Of 67 client signature offers, 36 included PQC. All 27 visible TLS 1.2 server signatures were classical.
-
-### Read the printed live view
-
-For printed updates, remove `--tui` from the [live capture command](#2-live-capture) and keep `--live`.
-
-The **PQC records** counter counts each log record that uses PQC once, even if several fields match, plus each QUIC server key share with a PQC group. The record total counts the same two layers. **Unique PQC identifiers used** counts distinct post-quantum and hybrid catalog entries. TLS and QUIC server key shares appear immediately, so an identifier can appear before the connection produces a log record. Client offers alone do not count.
-
-The count excludes 29 classical identifiers from the catalog of 336. A hundred connections using the same `X25519MLKEM768` group contribute just one of the 307 possible PQC identifiers.
-
-The start time uses local time with a seasonal zone abbreviation such as CST or CDT. With `--system-info`, the bottom of the live view and final report shows the OS, kernel version, CPU, interface, and TCP and UDP counts. Omit the flag to hide these details.
-
-For the full view with the footer, use a terminal at least 110 columns wide and 42 rows tall. Each row summarizes the capture across many records. The left column counts offers that include PQC. The middle shows observed usage by layer. The **Server Accepted Algo** column shows server selections for handshakes, observed algorithms for certificates and DNSSEC, and traffic details for packet rows.
-
-`WIRE` shows algorithm headers. For a TLS key share, it shows only the group and key length.
-
+To name the results folder, add it after the input path. See [what each CSV file contains](DETAILS.md#7-output-files) and [published rates to compare with](DETAILS.md#9-published-baselines-for-comparison).
 ### Share a community PQC adoption report (optional)
 
 You can contribute a short measurement to help show how PQC use is growing. This command captures 60 seconds of traffic, saves two CSV files on your computer, and then asks whether you want to share them. **Nothing is submitted automatically.**
