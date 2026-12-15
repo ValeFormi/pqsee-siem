@@ -285,8 +285,27 @@ enum Style {
     Info,
 }
 
+/// The colors of a rendered line: the classic terminal colors, or MATRIX
+/// green on black with classical algorithms in red.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Palette {
+    Classic,
+    Matrix,
+}
+
 impl Style {
-    fn code(self) -> &'static str {
+    fn code(self, palette: Palette) -> &'static str {
+        if palette == Palette::Matrix {
+            return match self {
+                Style::Plain | Style::Good => "\x1b[32;40m",
+                Style::Bold => "\x1b[1;32;40m",
+                Style::Dim => "\x1b[2;32;40m",
+                Style::Title => "\x1b[1;97;40m",
+                Style::Pqc => "\x1b[1;92;40m",
+                Style::Warn => "\x1b[91;40m",
+                Style::Info => "\x1b[92;40m",
+            };
+        }
         match self {
             Style::Plain => "",
             Style::Bold => "\x1b[1m",
@@ -326,6 +345,11 @@ impl Line {
 
     /// The line cut to `width` columns, with colors when `color` is set.
     fn render(&self, width: usize, color: bool) -> String {
+        self.paint(width, color.then_some(Palette::Classic))
+    }
+
+    /// The line cut to `width` columns, in `palette` or without colors.
+    fn paint(&self, width: usize, palette: Option<Palette>) -> String {
         let (mut out, mut left) = (String::new(), width);
         for (style, text) in &self.0 {
             if left == 0 {
@@ -333,8 +357,8 @@ impl Line {
             }
             let part: String = text.chars().take(left).collect();
             left -= part.chars().count();
-            match (color, style.code()) {
-                (true, code) if !code.is_empty() => out += &format!("{code}{part}\x1b[0m"),
+            match palette.map(|palette| style.code(palette)) {
+                Some(code) if !code.is_empty() => out += &format!("{code}{part}\x1b[0m"),
                 _ => out += &part,
             }
         }
@@ -383,6 +407,8 @@ struct Glyphs {
     /// A step trace instead of slopes: the corners that leave a level and
     /// enter the next, for a rise (╯╭) and for a fall (╮╰).
     corners: Option<[char; 4]>,
+    /// Digital rain behind the chart, drawn from these characters.
+    rain: Option<&'static [char]>,
 }
 
 const UTF8: Glyphs = Glyphs {
@@ -402,6 +428,7 @@ const UTF8: Glyphs = Glyphs {
     marks: ('✓', '✗', '?'),
     plot: ['*', '/', '\\', '-', '|', '.'],
     corners: None,
+    rain: None,
 };
 
 /// The NEON theme of the interactive dashboard: rounded frames, segmented
@@ -423,6 +450,36 @@ const NEON: Glyphs = Glyphs {
     marks: ('✓', '✗', '?'),
     plot: ['•', '─', '─', '─', '│', '·'],
     corners: Some(['╯', '╭', '╮', '╰']),
+    rain: None,
+};
+
+/// Half-width katakana and digits: one column each, like the rain of code
+/// in a famous film.
+const RAIN: [char; 30] = [
+    'ｱ', 'ｲ', 'ｳ', 'ｴ', 'ｵ', 'ｶ', 'ｷ', 'ｸ', 'ｹ', 'ｺ', 'ｻ', 'ｼ', 'ｽ', 'ｾ', 'ｿ', 'ﾀ', 'ﾁ', 'ﾂ', 'ﾃ', 'ﾄ', 'ﾅ', 'ﾆ', 'ﾇ', 'ﾈ',
+    'ﾊ', 'ﾋ', 'ﾌ', '0', '1', '7',
+];
+
+/// The MATRIX theme: square frames, shaded bars, a step trace and digital
+/// rain behind the chart, in green on black.
+const MATRIX: Glyphs = Glyphs {
+    horizontal: '─',
+    vertical: '│',
+    top: ('┌', '┐'),
+    middle: ('├', '┤'),
+    bottom: ('└', '┘'),
+    full: '▓',
+    empty: '░',
+    edge: '╎',
+    rule: "─",
+    dot: " : ",
+    tee: ('┬', '┴'),
+    pointer: '»',
+    arrows: ("↑↓", "←→"),
+    marks: ('✓', '✗', '?'),
+    plot: ['■', '─', '─', '─', '│', ' '],
+    corners: Some(['┘', '┌', '┐', '└']),
+    rain: Some(&RAIN),
 };
 
 const ASCII: Glyphs = Glyphs {
@@ -442,6 +499,7 @@ const ASCII: Glyphs = Glyphs {
     marks: ('+', '-', '?'),
     plot: ['*', '/', '\\', '-', '|', '.'],
     corners: None,
+    rain: None,
 };
 
 /// The printed view and interactive dashboard share the same 39-column stack.

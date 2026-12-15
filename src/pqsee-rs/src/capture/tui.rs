@@ -47,7 +47,7 @@ pub enum Key {
     Targets,
     /// r: mask or show the server names and addresses.
     Redact,
-    /// v: switch between the classic and the NEON theme.
+    /// v: cycle through the classic, NEON and MATRIX themes.
     Theme,
 }
 

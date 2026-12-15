@@ -1,3 +1,30 @@
+# PQSee 0.3.7
+
+## MATRIX theme
+
+- Press `v` to cycle through the classic, NEON and MATRIX themes, or start with `PQSEE_THEME=matrix`. MATRIX shows green text on a black background, with white titles, bright green PQC algorithms and red classical algorithms. Frames are square, bars are shaded, and half-width katakana fall behind the chart trace at about eight frames a second. The layout and numbers match the other themes.
+- A short notice names the theme after each switch. `scripts/live.sh --matrix` starts a live capture in it.
+
+## Servers first in recent events
+
+- **RECENT PQC EVENTS** now shows the server right after the time, then the type and the algorithm. The column is as wide as the longest server shown, so the rows stay aligned. On narrow screens, the algorithm keeps its full name and the server column appears when at least 10 columns remain.
+
+[Dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.7/src/getting-started/README.md#interactive-dashboard) · [PQSee 0.3.7 on crates.io](https://crates.io/crates/pqsee/0.3.7)
+
+## Download PQSee 0.3.7
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-0.3.7-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-0.3.7-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-0.3.7-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-0.3.7-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-0.3.7-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.7/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-0.3.7-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.6
 
 ## What to upgrade

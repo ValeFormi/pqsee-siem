@@ -3,11 +3,12 @@
 # interface, while a few HTTPS, HTTP/3 and SSH requests run in the background
 # so that the dashboard and its upgrade targets (press t) have traffic to show.
 #
-#   scripts/live.sh [--neon] [--no-traffic] [PQSEE OPTIONS...]
+#   scripts/live.sh [--neon | --matrix] [--no-traffic] [PQSEE OPTIONS...]
 #
 # Examples
 #   scripts/live.sh                      60 seconds on the default interface
-#   scripts/live.sh --neon               the same in the NEON theme (v toggles it)
+#   scripts/live.sh --neon               the same in the NEON theme (v cycles themes)
+#   scripts/live.sh --matrix             green on black, with digital rain
 #   scripts/live.sh --duration 120 -i en0
 #   scripts/live.sh --no-traffic         only your own browsing
 #
@@ -33,7 +34,8 @@ for arg in ${1+"$@"}; do
     case "$arg" in
         --no-traffic) traffic=0 ;;
         --neon) theme=neon ;;
-        -h | --help) sed -n '2,17s/^# \{0,1\}//p' "$0"; exit 0 ;;
+        --matrix) theme=matrix ;;
+        -h | --help) sed -n '2,19s/^# \{0,1\}//p' "$0"; exit 0 ;;
         *) args+=("$arg") ;;
     esac
 done

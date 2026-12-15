@@ -2,20 +2,20 @@
 
 ## 1. Read raw Zeek logs
 
-Start in an empty, writable folder. The command for your platform downloads [PQSee 0.3.6](https://github.com/ncsa/pqsee/releases/tag/v0.3.6) and the [sample Zeek JSON logs](../../data/sample), checks both downloads against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.6/SHA256SUMS), and prints an adoption report. No Rust, Python or Zeek installation is required.
+Start in an empty, writable folder. The command for your platform downloads [PQSee 0.3.7](https://github.com/ncsa/pqsee/releases/tag/v0.3.7) and the [sample Zeek JSON logs](../../data/sample), checks both downloads against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.7/SHA256SUMS), and prints an adoption report. No Rust, Python or Zeek installation is required.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl`, `shasum` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd sample"
 ```
 
 **Expected summary**
@@ -37,49 +37,49 @@ To analyze your own logs, replace `/path/to/zeek-logs` or `C:\zeek-logs` with th
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 <details>
 <summary><strong>Alternative: the Python demo</strong></summary>
 
-The [Python script](../pqsee_zeek_demo.py) prints the same summary from the PQSee 0.3.6 source archive. It needs Python 3 and no extra packages. Add a new output folder as the last argument to save six CSV tables.
+The [Python script](../pqsee_zeek_demo.py) prints the same summary from the PQSee 0.3.7 source archive. It needs Python 3 and no extra packages. Add a new output folder as the last argument to save six CSV tables.
 
 **macOS, Linux and WSL 2** (you need `curl` and `unzip`)
 
 ```sh
-curl -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-source.zip && unzip -qo pqsee.zip -d pqsee-src && python3 pqsee-src/pqsee/src/pqsee_zeek_demo.py pqsee-src/pqsee/data/sample
+curl -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-source.zip && unzip -qo pqsee.zip -d pqsee-src && python3 pqsee-src/pqsee/src/pqsee_zeek_demo.py pqsee-src/pqsee/data/sample
 ```
 
 **Windows CMD or PowerShell** (with [Python](https://www.python.org/downloads/windows/) or [uv](https://docs.astral.sh/uv/) installed; replace `python` with `uv run` for uv)
 
 ```cmd
-cmd /c "curl.exe -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-source.zip && tar.exe -xf pqsee.zip && python pqsee\src\pqsee_zeek_demo.py pqsee\data\sample"
+cmd /c "curl.exe -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.7/pqsee-source.zip && tar.exe -xf pqsee.zip && python pqsee\src\pqsee_zeek_demo.py pqsee\data\sample"
 ```
 
 </details>
 
 ## 2. Live capture
 
-In an empty, writable folder, run the command for your platform. It downloads and verifies [PQSee 0.3.6](https://github.com/ncsa/pqsee/releases/tag/v0.3.6), then opens the [interactive dashboard](#interactive-dashboard) on the default interface for 60 seconds.
+In an empty, writable folder, run the command for your platform. It downloads and verifies [PQSee 0.3.7](https://github.com/ncsa/pqsee/releases/tag/v0.3.7), then opens the [interactive dashboard](#interactive-dashboard) on the default interface for 60 seconds.
 
 **macOS, Linux and WSL 2** (use your Linux terminal in WSL 2)
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.sh && bash install.sh live --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh live --duration 60
 ```
 
 **Windows CMD or PowerShell** (open it **as Administrator**)
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.cmd && call .\install.cmd live --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd live --duration 60"
 ```
 
 For two minutes, change `--duration 60` to `--duration 120`. For a packet limit, replace it with `--packets 5000`. If you already have the binary, run `sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 60` or, as Administrator, `.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 60`.
@@ -98,14 +98,14 @@ Try the dashboard without capture privileges. This command installs PQSee and re
 
 <!-- pqsee:replay -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.6/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.7/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.6/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.7/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
 The full replay processes 2,294 packets. With `--extended`, the final summary shows PQC key exchange in 21 of 70 TLS connections and 4 of 7 SSH sessions.
@@ -152,7 +152,7 @@ An offer alone cannot confirm that a server received or selected an algorithm.
 | `2` | Internet | 3 | Packets per second |
 | `1` | Link | 2–1 | Link type and throughput |
 
-**RECENT PQC EVENTS** lists the newest events first by record time, with time, catalog type and algorithm. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`. Types use the detailed catalog categories, including KEM, Hybrid KEM and Signature. A hybrid such as `X25519MLKEM768` appears as `X25519+ML-KEM-768`. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
+**RECENT PQC EVENTS** lists the newest events first by record time, with time, server, catalog type and algorithm. The server column holds the server name or address and port, when the record names one and the panel has room; `r` masks it. Time uses the original record timestamp in the local time zone, in 24-hour `HH:MM:SS` format, including during replay. Missing timestamps appear as `--:--:--`. Types use the detailed catalog categories, including KEM, Hybrid KEM and Signature. A hybrid such as `X25519MLKEM768` appears as `X25519+ML-KEM-768`. A question mark indicates an unknown component, and a trailing `~` marks a shortened name. The same algorithm appears once per record.
 
 **Unique PQC Seen** counts distinct identifiers observed in Application and Transport against the 307 post-quantum and hybrid identifiers in the built-in catalog. An identifier used in both layers counts once. Repeated uses and client offers do not increase the total. When the panel has room, for example after `c` hides the chart, it lists all six catalog types. Otherwise it combines them into KEMs and signatures. Narrower terminals stack the two panels.
 
@@ -179,6 +179,10 @@ Servers to upgrade come first, then the most frequent. Press `r` to mask server 
 
 Press `v` to switch to the NEON theme, or start in it with `PQSEE_THEME=neon`. It keeps the layout and colors and changes the drawing: rounded frames, segmented bars and a step trace in the chart. With `sudo`, pass the variable through: `sudo env PQSEE_THEME=neon ./pqsee analyze -i auto --live --tui --extended`. Terminals without Unicode keep the ASCII frame.
 
+#### MATRIX theme
+
+Press `v` again, or start with `PQSEE_THEME=matrix`, for green text on a black background. Titles are white, PQC algorithms bright green and classical algorithms red. The frames are square, the bars shaded, and half-width katakana fall behind the chart trace. The layout and the numbers are the same as in the other themes.
+
 The last line shows the most useful keys and the total number of unique PQC identifiers seen. Press `?` to replace the panels with the full key list.
 
 Use the arrow keys or `j`/`k` to move the cursor through every row of the table. Press `d` to list the algorithms observed on the selected row, with each algorithm's share and count, and `,` or `.` to scroll that list. Press `h` to show up to four bytes from each recent algorithm header, such as `TLS server X25519MLKEM768 … 11 ec 04 60`. Press Tab to close details and hex and return the cursor to the top.
@@ -196,7 +200,7 @@ Use the arrow keys or `j`/`k` to move the cursor through every row of the table.
 | `+`/`-` | Refresh faster or slower |
 | `t` | Show the upgrade targets in place of the recent events |
 | `r` | Mask or show server names and addresses |
-| `v` | Switch between the classic and the NEON theme |
+| `v` | Cycle through the classic, NEON and MATRIX themes |
 | `s` | Write the displayed frame to `pqsee-live-snapshot.txt` |
 | Tab | Reset the view |
 | `?` | Show or hide the full key list |
@@ -226,7 +230,7 @@ For the full view with the footer, use a terminal at least 110 columns wide and 
 
 `--community-pqc-adoption` saves a 28-column CSV with PQC and classical algorithm counts. You can share a report with a GitHub account. No fork or Git installation is required.
 
-Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.6](https://github.com/ncsa/pqsee/releases/tag/v0.3.6), then captures 60 seconds on the default interface. This command uses the printed live view. Leave out `--tui` so you can answer the sharing prompt after capture.
+Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.7](https://github.com/ncsa/pqsee/releases/tag/v0.3.7), then captures 60 seconds on the default interface. This command uses the printed live view. Leave out `--tui` so you can answer the sharing prompt after capture.
 
 If the capture contains TLS, SSH or X.509 records, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
 
@@ -234,14 +238,14 @@ If the capture contains TLS, SSH or X.509 records, PQSee asks [IPinfo](https://i
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.sh && bash install.sh community --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh community --duration 60
 ```
 
 **Windows CMD or PowerShell** (open it **as Administrator**)
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.cmd && call .\install.cmd community --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd community --duration 60"
 ```
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
@@ -255,12 +259,12 @@ GitHub Actions validates the CSV, saves it once and closes the issue. You can al
 
 ## Build from Source
 
-Build [PQSee 0.3.6 from crates.io](https://crates.io/crates/pqsee/0.3.6) with Rust 2024. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
+Build [PQSee 0.3.7 from crates.io](https://crates.io/crates/pqsee/0.3.7) with Rust 2024. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
 
 **macOS, Linux and WSL 2** (installs Rust with rustup if needed)
 
 ```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env" && cargo install --locked --version 0.3.6 pqsee && pqsee --version
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env" && cargo install --locked --version 0.3.7 pqsee && pqsee --version
 ```
 
 **Windows CMD or PowerShell** (accept the Visual Studio C++ build tools if prompted)
@@ -272,7 +276,7 @@ winget.exe install --id Rustlang.Rustup -e
 Reopen Command Prompt or PowerShell so `cargo` is available, then run:
 
 ```cmd
-cmd /c "cargo install --locked --version 0.3.6 pqsee && pqsee --version"
+cmd /c "cargo install --locked --version 0.3.7 pqsee && pqsee --version"
 ```
 
 To build a checkout of the repository instead, run `cargo install --locked --path src/pqsee-rs` from its root.

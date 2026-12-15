@@ -286,8 +286,46 @@ struct Dashboard {
     targets: bool,
     /// Server names and addresses are masked.
     redact: bool,
-    /// The NEON theme: rounded frames, segmented bars and a step trace.
-    neon: bool,
+    /// The look of the dashboard; `v` cycles through the themes.
+    theme: Theme,
+    /// Frames drawn so far: the clock of the MATRIX rain.
+    tick: u64,
+}
+
+/// The themes of the dashboard. NEON keeps the classic colors; MATRIX is
+/// green on black.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Theme {
+    Classic,
+    Neon,
+    Matrix,
+}
+
+impl Theme {
+    /// The theme that `PQSEE_THEME` names, or classic.
+    fn from_env() -> Theme {
+        match std::env::var("PQSEE_THEME").unwrap_or_default().to_ascii_lowercase().as_str() {
+            "neon" => Theme::Neon,
+            "matrix" => Theme::Matrix,
+            _ => Theme::Classic,
+        }
+    }
+
+    fn next(self) -> Theme {
+        match self {
+            Theme::Classic => Theme::Neon,
+            Theme::Neon => Theme::Matrix,
+            Theme::Matrix => Theme::Classic,
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Theme::Classic => "Classic theme",
+            Theme::Neon => "NEON theme",
+            Theme::Matrix => "MATRIX theme",
+        }
+    }
 }
 
 impl Dashboard {
@@ -310,7 +348,8 @@ impl Dashboard {
             notice: None,
             targets: false,
             redact: false,
-            neon: std::env::var("PQSEE_THEME").is_ok_and(|theme| theme.eq_ignore_ascii_case("neon")),
+            theme: Theme::from_env(),
+            tick: 0,
         }
     }
 
@@ -345,7 +384,10 @@ impl Dashboard {
             Key::ToggleChart => self.chart = !self.chart,
             Key::ToggleWire => self.hex = !self.hex,
             Key::Targets => self.targets = !self.targets,
-            Key::Theme => self.neon = !self.neon,
+            Key::Theme => {
+                self.theme = self.theme.next();
+                self.notice = Some(self.theme.name().into());
+            }
             Key::Redact => {
                 self.redact = !self.redact;
                 self.notice = Some(if self.redact { "Servers masked" } else { "Servers shown" }.into());
@@ -533,6 +575,8 @@ impl Dashboard {
                         (row[x], Style::Pqc)
                     } else if y == 0 && x < caption.len() {
                         (caption[x], Style::Dim)
+                    } else if let Some(rain) = g.rain {
+                        rain_cell(rain, x, y, height, self.tick)
                     } else {
                         (if x % 8 == 0 { g.plot[5] } else { ' ' }, Style::Dim)
                     }
@@ -815,7 +859,7 @@ impl Dashboard {
         lines
     }
 
-    /// The most recent events, oldest first, so new ones arrive at the bottom.
+    /// The most recent events, newest first: time, server, type and algorithm.
     fn event_lines(&self, rows: usize, width: usize) -> Vec<Line> {
         let count = rows.min(MAX_EVENTS);
         // The newest event comes first.
@@ -827,7 +871,26 @@ impl Dashboard {
             .max()
             .unwrap_or(0)
             .max(width.saturating_sub(30).clamp(10, 12));
-        let name_width = width.saturating_sub(10 + type_width);
+        // The server follows the time, in a column as wide as the longest
+        // server shown, while the algorithms shown keep their full names.
+        let longest = events
+            .clone()
+            .filter_map(|event| event.destination.as_ref().map(|d| self.masked(d).chars().count()))
+            .max()
+            .unwrap_or(0);
+        let algorithm = events
+            .clone()
+            .map(|event| match components::lookup(event.name).1 {
+                ("-", pqc) => pqc.len(),
+                (classical, pqc) => classical.len() + 3 + pqc.len(),
+            })
+            .max()
+            .unwrap_or(0)
+            .min(19);
+        let site_width = longest.min(width.saturating_sub(10 + type_width + algorithm + 2));
+        let site_width = if site_width >= 10 { site_width } else { 0 };
+        let site_room = if site_width > 0 { site_width + 2 } else { 0 };
+        let name_width = width.saturating_sub(10 + type_width + site_room);
         let zone = jiff::tz::TimeZone::system();
         let mut lines = Vec::with_capacity(rows);
         for i in 0..rows {
@@ -854,17 +917,15 @@ impl Dashboard {
             } else {
                 pqc.to_string()
             };
-            let used = 9 + type_width + 1 + prefix.len() + name.chars().count();
-            let mut line = Line::of(Style::Dim, format!("{time} "))
+            let mut line = Line::of(Style::Dim, format!("{time} "));
+            if site_width > 0 {
+                let site = event.destination.as_ref().map(|d| clip_host(&self.masked(d), site_width)).unwrap_or_default();
+                line = line.add(Style::Info, format!("{site:<site_width$}  "));
+            }
+            let line = line
                 .add(Style::Bold, format!("{kind:<type_width$} "))
                 .add(Style::Plain, prefix)
                 .add(if i == 0 { Style::Pqc } else { Style::Good }, name);
-            // The server, when the record names one and there is room.
-            if let Some(destination) = &event.destination
-                && width >= used + 14
-            {
-                line = line.add(Style::Dim, format!("  {}", clip_host(&self.masked(destination), width - used - 2)));
-            }
             lines.push(line);
         }
         lines
@@ -921,7 +982,7 @@ impl Dashboard {
             ("h", "wire header bytes"),
             ("t", "upgrade targets"),
             ("r", "mask server names"),
-            ("v", "NEON/classic theme"),
+            ("v", "classic/NEON/MATRIX"),
             ("c", "show/hide chart"),
             ("p", "freeze/resume view"),
             ("+ -", "refresh rate"),
@@ -962,11 +1023,17 @@ impl Dashboard {
     /// One line of keys below the frame, with the catalog total or a notice.
     /// The glyphs of the current theme. A terminal without Unicode gets ASCII.
     fn glyphs(&self, unicode: bool) -> &'static Glyphs {
-        match (unicode, self.neon) {
+        match (unicode, self.theme) {
             (false, _) => &ASCII,
-            (true, true) => &NEON,
-            (true, false) => &UTF8,
+            (true, Theme::Neon) => &NEON,
+            (true, Theme::Matrix) => &MATRIX,
+            (true, Theme::Classic) => &UTF8,
         }
+    }
+
+    /// The colors of the current theme.
+    fn palette(&self) -> Palette {
+        if self.theme == Theme::Matrix { Palette::Matrix } else { Palette::Classic }
     }
 
     /// A server name or address, or a stable stand-in when servers are masked.
@@ -1190,15 +1257,45 @@ impl Dashboard {
     }
 }
 
-fn draw(frame: &[Line], width: usize, color: bool) {
+/// A mixed 64-bit hash (SplitMix64) for the rain.
+fn mix(mut z: u64) -> u64 {
+    z = z.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    z ^ (z >> 31)
+}
+
+/// One cell of the MATRIX rain at frame `tick`: one column in five carries a falling
+/// stream with a bright head and a dim tail; the rest stay dark.
+fn rain_cell(rain: &[char], x: usize, y: usize, height: usize, tick: u64) -> (char, Style) {
+    let seed = mix(x as u64);
+    if !seed.is_multiple_of(5) {
+        return (' ', Style::Dim);
+    }
+    let length = 3 + (seed >> 8) % 6;
+    let speed = 1 + (seed >> 16) % 2;
+    let cycle = height as u64 + length + 4 + (seed >> 24) % 9;
+    let head = (tick * speed + (seed >> 32)) % cycle;
+    let behind = head.wrapping_sub(y as u64);
+    if behind >= length {
+        return (' ', Style::Dim);
+    }
+    // The glyphs change as the stream passes, as in the film.
+    let glyph = rain[(mix(seed ^ ((y as u64) << 20) ^ (head / 2)) % rain.len() as u64) as usize];
+    (glyph, if behind == 0 { Style::Good } else { Style::Dim })
+}
+
+fn draw(frame: &[Line], width: usize, palette: Option<Palette>) {
     // A final newline would scroll the stack one row above the center.
     let mut out = String::from("\x1b[H");
+    // MATRIX paints every row black, also where no text falls.
+    let clear = if palette == Some(Palette::Matrix) { "\x1b[40m\x1b[2K\x1b[0m" } else { "\x1b[2K" };
     for (i, line) in frame.iter().enumerate() {
         if i != 0 {
             out.push_str("\r\n");
         }
-        out.push_str("\x1b[2K");
-        out.push_str(&line.render(width, color));
+        out.push_str(clear);
+        out.push_str(&line.paint(width, palette));
     }
     let mut stderr = std::io::stderr().lock();
     let _ = stderr.write_all(out.as_bytes());
@@ -1210,6 +1307,8 @@ pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) 
     let unicode = utf8();
     let mut size = None;
     let mut deadline = Instant::now();
+    // The MATRIX rain falls between refreshes, at about eight frames a second.
+    let mut rain = Instant::now();
     while !stopped.load(Ordering::Relaxed) {
         let mut dirty = false;
         let mut snapshot = false;
@@ -1228,7 +1327,12 @@ pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) 
             dirty = true;
         }
         let current = terminal_size().unwrap_or((DEFAULT_WIDTH + 1, 32));
-        if dirty || size != Some(current) || (!view.paused && Instant::now() >= deadline) {
+        let falling = view.theme == Theme::Matrix && Instant::now() >= rain;
+        if dirty || falling || size != Some(current) || (!view.paused && Instant::now() >= deadline) {
+            if view.theme == Theme::Matrix {
+                view.tick = view.tick.wrapping_add(1);
+                rain = Instant::now() + Duration::from_millis(125);
+            }
             if !view.paused && Instant::now() >= deadline {
                 view.refresh_sample(stats);
                 if !dirty {
@@ -1258,7 +1362,7 @@ pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) 
             if !screen.alt {
                 return;
             }
-            draw(&frame, width, screen.color);
+            draw(&frame, width, screen.color.then(|| view.palette()));
             size = Some(current);
         }
         thread::sleep(Duration::from_millis(40));
@@ -1875,15 +1979,20 @@ mod tests {
         view.key(Key::Targets);
         view.key(Key::Redact);
         let events = screen(&view, 110, 30).join("\n");
-        assert!(events.contains("pq.example.net"), "{events}");
+        // The server follows the time, before the type and the algorithm.
+        let line = events.lines().find(|line| line.contains("pq.example.net")).expect(&events);
+        let at = |text: &str| line.find(text).expect(line);
+        assert!(at("--:--:--") < at("pq.example.net:443") && at("pq.example.net:443") < at("Hybrid KEM"), "{line}");
     }
 
     #[test]
     fn neon_theme_keeps_the_layout_and_colors_in_new_glyphs() {
         let mut view = filled(true);
-        assert!(!view.neon);
+        assert_eq!(view.theme, Theme::Classic);
         view.key(Key::Theme);
-        assert!(view.neon && view.glyphs(true).vertical == NEON.vertical && view.glyphs(false).vertical == ASCII.vertical);
+        assert_eq!(view.theme, Theme::Neon);
+        assert!(view.glyphs(true).vertical == NEON.vertical && view.glyphs(false).vertical == ASCII.vertical);
+        assert_eq!(view.palette(), Palette::Classic);
         let classic: Vec<String> = view.frame(79, 24, &UTF8).iter().map(|l| l.render(79, false)).collect();
         let neon: Vec<String> = view.frame(79, 24, &NEON).iter().map(|l| l.render(79, false)).collect();
         // The same rows and widths, drawn with other characters.
@@ -1898,7 +2007,41 @@ mod tests {
         let colored = |g: &Glyphs| view.frame(79, 24, g)[6].render(79, true);
         assert_eq!(colored(&NEON).matches("\x1b[").count(), colored(&UTF8).matches("\x1b[").count());
         view.key(Key::Theme);
-        assert!(!view.neon);
+        assert_eq!(view.theme, Theme::Matrix);
+        view.key(Key::Theme);
+        assert_eq!(view.theme, Theme::Classic);
+    }
+
+    #[test]
+    fn matrix_theme_rains_green_on_black_and_keeps_the_layout() {
+        let mut view = filled(true);
+        view.key(Key::Theme);
+        view.key(Key::Theme);
+        assert_eq!((view.theme, view.palette()), (Theme::Matrix, Palette::Matrix));
+        assert_eq!(view.notice.as_deref(), Some("MATRIX theme"));
+        assert!(view.glyphs(true).top == MATRIX.top && view.glyphs(false).top == ASCII.top);
+        let classic: Vec<String> = view.frame(79, 24, &UTF8).iter().map(|l| l.render(79, false)).collect();
+        let matrix: Vec<String> = view.frame(79, 24, &MATRIX).iter().map(|l| l.render(79, false)).collect();
+        for (a, b) in classic.iter().zip(&matrix) {
+            assert_eq!(a.chars().count(), b.chars().count(), "{a}\n{b}");
+        }
+        let text = matrix.join("\n");
+        assert!(matrix[0].starts_with("┌─ PQSee") && matrix[0].ends_with("─┐"), "{}", matrix[0]);
+        assert!(text.contains('▓') && text.contains('░') && text.contains('■') && !text.contains('┃'), "{text}");
+        // Rain falls behind the chart and moves from frame to frame.
+        let chart = |view: &Dashboard| -> String {
+            view.frame(79, 24, &MATRIX)[1..6].iter().map(|l| l.render(79, false)).collect::<Vec<_>>().join("\n")
+        };
+        let first = chart(&view);
+        assert!(first.chars().any(|c| RAIN.contains(&c)), "{first}");
+        view.tick += 3;
+        assert_ne!(chart(&view), first);
+        // Every colored run is on black, PQC is bright green and classical red.
+        let colored: String = view.frame(79, 24, &MATRIX).iter().map(|l| l.paint(79, Some(view.palette()))).collect();
+        assert!(colored.split("\x1b[").skip(1).all(|code| code.starts_with('0') || code.contains(";40m")), "{colored}");
+        assert!(colored.contains("\x1b[1;92;40m") && colored.contains("\x1b[91;40m"));
+        // Without colors, the theme is only its characters.
+        assert!(!view.frame(79, 24, &MATRIX).iter().any(|l| l.render(79, false).contains('\x1b')));
     }
 
     #[test]
