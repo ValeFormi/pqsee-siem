@@ -231,6 +231,13 @@ For the full view with the footer, use a terminal at least 110 columns wide and 
 
 ### Share a community PQC adoption report (optional)
 
+You can contribute a short measurement to help show how PQC use is growing. This command captures 60 seconds of traffic, saves two CSV files on your computer, and then asks whether you want to share them. Nothing is submitted automatically.
+
+What the files contain:
+**The report**: algorithm names and counts, your approximate city, region and country, your network number (ASN), operating system version, link speed and capture length.
+**The metadata file**: your processor and kernel, the capture date, packet and record counts, and an optional note.
+
+Neither file contains IP addresses or raw packets.
 `--community-pqc-adoption` saves a 31-column CSV with PQC and classical algorithm counts, and a metadata CSV about the machine and the traffic. You can share them with a GitHub account, through a Box upload link or by email. No fork or Git installation is required.
 
 Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), then captures 60 seconds on the default interface. This command uses the printed live view. Leave out `--tui` so you can answer the sharing prompt after capture.
