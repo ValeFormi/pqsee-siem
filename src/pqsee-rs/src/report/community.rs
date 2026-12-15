@@ -10,12 +10,19 @@ struct Location {
     city: String,
     region: String,
     country: String,
+    /// "AS38 University of Illinois": only the AS number is kept.
+    #[serde(rename = "org")]
+    organization: String,
+    #[serde(skip)]
+    asn: String,
 }
 
 impl Location {
     fn parse(bytes: &[u8]) -> Option<Self> {
-        // Deserialize only these three fields. Never log the response or store the IP.
+        // Deserialize only these fields. Never log the response or store the IP.
         let mut geo: Self = serde_json::from_slice(bytes).ok()?;
+        geo.asn = asn(&geo.organization).unwrap_or_default();
+        geo.organization.clear();
         let name = regex::Regex::new(r"^\p{L}[\p{L}\p{M}0-9 .'’()-]{0,79}$").unwrap();
         for field in [&mut geo.city, &mut geo.region] {
             if !name.is_match(field) {
@@ -52,6 +59,54 @@ impl Location {
         }
         Self::parse(&output.stdout)
     }
+}
+
+/// "AS38" from IPinfo's "AS38 University of Illinois", without the name.
+fn asn(organization: &str) -> Option<String> {
+    let digits = organization.strip_prefix("AS")?.split(' ').next()?;
+    let number: u32 = digits.parse().ok().filter(|&n| n > 0)?;
+    (digits == number.to_string()).then(|| format!("AS{number}"))
+}
+
+/// What the community files say about the capture besides the algorithm counts.
+#[derive(Clone, Debug, Default)]
+pub struct Capture {
+    pub os_version: String,
+    pub kernel: String,
+    pub cpu: String,
+    pub link_speed_mbps: Option<u64>,
+    pub seconds: u64,
+    pub traffic: Option<crate::capture::Summary>,
+    /// The contributor's own note, for example the kind of network.
+    pub note: String,
+}
+
+/// The saved report and its metadata, with their contents for review.
+pub struct Exported {
+    pub report: std::path::PathBuf,
+    pub csv: String,
+    pub metadata: std::path::PathBuf,
+    pub metadata_csv: String,
+}
+
+/// `text` limited to the characters the community validator accepts: commas
+/// become semicolons, other characters are dropped, and the text starts with
+/// a letter or digit so a spreadsheet never reads it as a formula.
+fn tidy(text: &str, allowed: &str, max: usize) -> String {
+    let kept: String = text
+        .replace(',', ";")
+        .chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .filter(|&c| c.is_ascii_alphanumeric() || allowed.contains(c))
+        .collect();
+    let kept = kept.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let start = kept.find(|c: char| c.is_ascii_alphanumeric()).unwrap_or(kept.len());
+    kept[start..].chars().take(max).collect::<String>().trim_end().to_string()
+}
+
+fn os_version(text: &str) -> String {
+    let version = tidy(text, " ._()/+-", 60);
+    if version.starts_with(|c: char| c.is_ascii_alphabetic()) { version } else { String::new() }
 }
 
 // The order is shared with the CSV header and the community validator.
@@ -179,15 +234,16 @@ fn breakdown(directory: &Path, protocol: &str, measure: &str) -> io::Result<Brea
     Ok(result)
 }
 
-pub fn export(directory: &Path, seconds: u64) -> io::Result<Option<(std::path::PathBuf, String)>> {
-    write_report(directory, seconds, Location::lookup)
+pub fn export(directory: &Path, capture: &Capture) -> io::Result<Option<Exported>> {
+    write_report(directory, capture, Location::lookup)
 }
 
 fn write_report(
     directory: &Path,
-    seconds: u64,
+    capture: &Capture,
     lookup: impl FnOnce() -> Option<Location>,
-) -> io::Result<Option<(std::path::PathBuf, String)>> {
+) -> io::Result<Option<Exported>> {
+    let seconds = capture.seconds;
     use sha2::{Digest, Sha256};
     use std::io::Write;
 
@@ -249,32 +305,110 @@ fn write_report(
         return Ok(None);
     }
     let geo = lookup().unwrap_or_else(|| {
-        eprintln!("IPinfo lookup unavailable. Leaving city, state and country blank.");
+        eprintln!("IPinfo lookup unavailable. Leaving city, state, country and ASN blank.");
         Location::default()
     });
     let mut csv = String::from(concat!(
-        "pqsee_version,os,duration_seconds,city,state,country,protocol,measure,",
+        "pqsee_version,os,os_version,duration_seconds,city,state,country,asn,link_speed_mbps,protocol,measure,",
         "log_records_in_scope,records_with_algorithm,pqc_records,pqc_pct_of_records_with_algorithm,",
         "kem,hybrid_kem,signature,hybrid_signature,composite_signature,stateful_signature,",
         "other_pqc,classical,unclassified,",
         "algorithm_name,algorithm_family,algorithm_type,algorithm_origin,standardization_status,",
         "algorithm_records,algorithm_percentage\n"
     ));
+    let version = os_version(&capture.os_version);
+    let speed = capture.link_speed_mbps.filter(|&n| (1..100_000_000).contains(&n)).map(|n| n.to_string()).unwrap_or_default();
     for row in rows {
         csv.push_str(&format!(
-            "{},{},{seconds},{},{},{},{row}\n",
+            "{},{},{version},{seconds},{},{},{},{},{speed},{row}\n",
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             geo.city,
             geo.region,
-            geo.country
+            geo.country,
+            geo.asn,
         ));
     }
     let hash = format!("{:x}", Sha256::digest(csv.as_bytes()));
     let path = directory.join(format!("community-pqc-adoption-{}.csv", &hash[..16]));
     // A capture run via sudo must leave a report the invoking user can read.
     std::fs::File::create_new(&path)?.write_all(csv.as_bytes())?;
-    Ok(Some((path, csv)))
+    let metadata_csv = metadata(directory, capture, &version, &geo.asn, &speed)?;
+    let metadata = directory.join(format!("community-pqc-adoption-{}-metadata.csv", &hash[..16]));
+    std::fs::File::create_new(&metadata)?.write_all(metadata_csv.as_bytes())?;
+    Ok(Some(Exported { report: path, csv, metadata, metadata_csv }))
+}
+
+/// The capture's metadata as section,field,value rows: the machine, the
+/// traffic, the extended offered and in-use shares, the origins and
+/// endorsements of the PQC records, and the contributor's note.
+fn metadata(directory: &Path, capture: &Capture, version: &str, asn: &str, speed: &str) -> io::Result<String> {
+    let mut csv = String::from("section,field,value\n");
+    let mut row = |section: &str, field: &str, value: &str| csv.push_str(&format!("{section},{field},{value}\n"));
+    let date = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
+    for (field, value) in [
+        ("pqsee_version", env!("CARGO_PKG_VERSION").to_string()),
+        ("os", std::env::consts::OS.to_string()),
+        ("os_version", version.to_string()),
+        ("kernel", tidy(&capture.kernel, " ._()/;:+@-", 120)),
+        ("cpu", tidy(&capture.cpu, " ._()/;:+@-", 120)),
+        ("link_speed_mbps", speed.to_string()),
+        ("asn", asn.to_string()),
+        ("duration_seconds", capture.seconds.to_string()),
+        ("capture_date", date),
+    ] {
+        row("capture", field, &value);
+    }
+    if let Some(t) = &capture.traffic {
+        for (field, value) in [
+            ("packets", t.packets),
+            ("tcp_segments", t.tcp_segments),
+            ("udp_datagrams", t.udp_datagrams),
+            ("tunneled", t.tunneled),
+            ("other_packets", t.undecoded),
+            ("connections", t.connections),
+            ("ssl_records", t.ssl),
+            ("ssh_records", t.ssh),
+            ("x509_records", t.x509),
+            ("dnssec_records", t.dnssec),
+        ] {
+            row("traffic", field, &value.to_string());
+        }
+    }
+    let protocol = |p: &str| matches!(p, "TLS" | "SSH" | "X.509" | "DNSSEC" | "QUIC");
+    let measure = regex::Regex::new(r"^[a-z][a-z0-9_]{0,59}$").unwrap();
+    let role = |r: &str| matches!(r, "in_use" | "offered");
+    let number = |s: &str| s.parse::<u64>().ok();
+    // Extended mode: PQC records of the records that carry each field, from
+    // the TOTAL rows over all days.
+    let mut shares: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+    if let Ok(rows) = read_csv(&directory.join("extended-adoption.csv")) {
+        for r in rows.iter().filter(|r| r.len() >= 7 && r[0] == "TOTAL") {
+            let (Some(with), Some(pqc)) = (number(&r[5]), number(&r[6])) else { continue };
+            if with > 0 && pqc <= with && protocol(&r[1]) && measure.is_match(&r[2]) && role(&r[3]) {
+                let entry = shares.entry(format!("{}.{}.{}", r[1], r[2], r[3])).or_default();
+                *entry = (entry.0 + pqc, entry.1 + with);
+            }
+        }
+    }
+    for (field, (pqc, with)) in shares {
+        row("extended", &field, &format!("{pqc}/{with}"));
+    }
+    let group = regex::Regex::new(r"^[A-Za-z][A-Za-z0-9 _-]{0,39}$").unwrap();
+    let mut groups: BTreeMap<(String, String), u64> = BTreeMap::new();
+    if let Ok(rows) = read_csv(&directory.join("extended-origins.csv")) {
+        for r in rows.iter().filter(|r| r.len() >= 6) {
+            let Some(pqc) = number(&r[5]).filter(|&n| n > 0) else { continue };
+            if matches!(r[0].as_str(), "origin" | "endorsed_by") && group.is_match(&r[1]) && protocol(&r[2]) && measure.is_match(&r[3]) && role(&r[4]) {
+                *groups.entry((r[0].clone(), format!("{}.{}.{}.{}", r[1], r[2], r[3], r[4]))).or_default() += pqc;
+            }
+        }
+    }
+    for ((section, field), pqc) in groups {
+        row(&section, &field, &pqc.to_string());
+    }
+    row("note", "note", &tidy(&capture.note, " ._()/;:'?!+@-", 200));
+    Ok(csv)
 }
 
 #[test]
@@ -287,30 +421,55 @@ fn community_pqc_adoption_only_exports_allowlisted_totals_and_recomputes_percent
     )
     .unwrap();
     assert!(
-        write_report(dir.path(), 30, || unreachable!())
+        write_report(dir.path(), &Capture { seconds: 30, ..Capture::default() }, || unreachable!())
             .unwrap()
             .is_none()
     );
     std::fs::write(&daily, "header\nTOTAL,1,TLS,hybrid_key_exchange,3,2,1,secret,secret\nTOTAL,1,SSH,host_key,1,0,0,,\n").unwrap();
     std::fs::write(dir.path().join("algorithm-totals.csv"),
         "protocol_log,field,value,records\nssl,curve,X25519MLKEM768,1\nssl,curve,x25519,1\nssl,curve,(missing),1\nssh,host_key_alg,(missing),1\n").unwrap();
-    let (path, preview) = write_report(dir.path(), 30, || Location::parse(
-        r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret"}"#.as_bytes()
+    let capture = Capture {
+        os_version: "macOS 26.7.3".into(),
+        kernel: "Darwin 25.6.0".into(),
+        cpu: "aarch64, 12 logical CPUs, Apple M4 Pro".into(),
+        link_speed_mbps: Some(1000),
+        seconds: 30,
+        traffic: Some(crate::capture::Summary { packets: 2119, tcp_segments: 1992, connections: 103, ssl: 52, ..Default::default() }),
+        note: "=campus Wi-Fi, building 2\nsecond line".into(),
+    };
+    let exported = write_report(dir.path(), &capture, || Location::parse(
+        r#"{"city":"Montréal","region":"Quebec","country":"CA","ip":"192.0.2.1","hostname":"secret","org":"AS38 University of Illinois"}"#.as_bytes()
     )).unwrap().unwrap();
-    let csv = std::fs::read_to_string(path).unwrap();
-    assert_eq!(csv, preview);
+    let csv = std::fs::read_to_string(&exported.report).unwrap();
+    assert_eq!(csv, exported.csv);
     assert_eq!(csv.lines().count(), 5);
+    assert!(csv.starts_with("pqsee_version,os,os_version,duration_seconds,city,state,country,asn,link_speed_mbps,protocol,"));
     assert!(csv.contains(
-        ",30,Montréal,Quebec,CA,TLS,hybrid_key_exchange,3,2,1,50.000000,0,1,0,0,0,0,0,1,0,,,,,,,\n"
+        ",macOS 26.7.3,30,Montréal,Quebec,CA,AS38,1000,TLS,hybrid_key_exchange,3,2,1,50.000000,0,1,0,0,0,0,0,1,0,,,,,,,\n"
     ));
-    assert!(csv.ends_with(",30,Montréal,Quebec,CA,SSH,host_key,1,0,0,,0,0,0,0,0,0,0,0,0,,,,,,,\n"));
-    assert!(csv.lines().all(|line| line.split(',').count() == 28));
+    assert!(csv.ends_with(",30,Montréal,Quebec,CA,AS38,1000,SSH,host_key,1,0,0,,0,0,0,0,0,0,0,0,0,,,,,,,\n"));
+    assert!(csv.lines().all(|line| line.split(',').count() == 31));
+    assert!(!csv.contains("University") && !exported.metadata_csv.contains("University"));
+    // The metadata shares the report's ID and describes the machine and the traffic.
+    let name = exported.report.file_name().unwrap().to_str().unwrap().replace(".csv", "-metadata.csv");
+    assert_eq!(exported.metadata.file_name().unwrap().to_str().unwrap(), name);
+    let meta = std::fs::read_to_string(&exported.metadata).unwrap();
+    assert_eq!(meta, exported.metadata_csv);
+    for line in [
+        "section,field,value", "capture,os_version,macOS 26.7.3", "capture,kernel,Darwin 25.6.0",
+        "capture,cpu,aarch64; 12 logical CPUs; Apple M4 Pro", "capture,link_speed_mbps,1000", "capture,asn,AS38",
+        "capture,duration_seconds,30", "traffic,packets,2119", "traffic,connections,103", "traffic,ssl_records,52",
+        "note,note,campus Wi-Fi; building 2 second line",
+    ] {
+        assert!(meta.lines().any(|l| l == line), "{line}\n{meta}");
+    }
+    assert!(meta.lines().all(|line| line.split(',').count() == 3), "{meta}");
     assert!(csv.contains(",X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,1,50.000000"));
     assert!(csv.contains(",x25519,ECDH,classical,,,1,50.000000"));
     assert!(!csv.contains("secret"));
     assert!(!csv.contains("192.0.2.1"));
     std::fs::write(&daily, "header\nTOTAL,1,SSH,host_key,1,0,1,,\n").unwrap();
-    assert!(write_report(dir.path(), 30, || unreachable!()).is_err());
+    assert!(write_report(dir.path(), &Capture { seconds: 30, ..Capture::default() }, || unreachable!()).is_err());
 }
 
 #[test]
@@ -379,11 +538,48 @@ fn aggregate_aliases_and_never_export_unrecognized_labels() {
         ),
     )
     .unwrap();
-    let (_, csv) = write_report(dir.path(), 30, || Some(Location::default()))
+    let csv = write_report(dir.path(), &Capture { seconds: 30, ..Capture::default() }, || Some(Location::default()))
         .unwrap()
-        .unwrap();
+        .unwrap()
+        .csv;
     assert_eq!(csv.lines().count(), 4);
     assert!(csv.contains(",X25519MLKEM768,ML-KEM,hybrid-kem,NIST,standard,3,50.000000"));
     assert!(csv.contains(",,,unclassified,,,3,50.000000"));
     assert!(!csv.contains("private-label") && !csv.contains("unknown-"));
+}
+
+#[test]
+fn asn_keeps_only_the_number() {
+    assert_eq!(asn("AS38 University of Illinois").as_deref(), Some("AS38"));
+    assert_eq!(asn("AS4294967295").as_deref(), Some("AS4294967295"));
+    for bad in ["", "AS", "AS0", "AS038 x", "38 University", "AS4294967296", "AS1x"] {
+        assert_eq!(asn(bad), None, "{bad}");
+    }
+    assert_eq!(os_version("=Windows NT 10.0.26100"), "Windows NT 10.0.26100");
+    assert_eq!(os_version("12, odd"), "");
+}
+
+#[test]
+fn metadata_sums_extended_shares_and_keeps_known_fields_only() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("extended-adoption.csv"), concat!(
+        "archive_date,protocol,measure,role,log_records,records_with_value,pqc_records,pct,catalog\n",
+        "2026-12-15,TLS,key_exchange,in_use,52,52,43,82.7,43\n2026-12-16,TLS,key_exchange,in_use,8,8,1,12.5,1\n",
+        "TOTAL,TLS,key_exchange,in_use,60,60,44,73.3,44\n",
+        "2026-12-15,TLS,client_groups,offered,52,52,49,94.2,49\nTOTAL,TLS,client_groups,offered,52,52,49,94.2,49\n",
+        "TOTAL,DNSSEC,signature,in_use,0,0,0,,0\nTOTAL,Secret,=cmd,in_use,1,1,1,100,1\n",
+    )).unwrap();
+    std::fs::write(dir.path().join("extended-origins.csv"), concat!(
+        "grouping,value,protocol,measure,role,pqc_records,classical_records\n",
+        "origin,NIST,TLS,key_exchange,in_use,43,0\nendorsed_by,CRYPTREC-draft,TLS,client_groups,offered,49,0\n",
+        "origin,China,TLS,client_groups,offered,0,60\nkind,hybrid-kem,TLS,key_exchange,in_use,43,0\n",
+    )).unwrap();
+    let meta = metadata(dir.path(), &Capture::default(), "", "", "").unwrap();
+    for line in ["extended,TLS.key_exchange.in_use,44/60", "extended,TLS.client_groups.offered,49/52",
+                 "origin,NIST.TLS.key_exchange.in_use,43", "endorsed_by,CRYPTREC-draft.TLS.client_groups.offered,49",
+                 "note,note,"] {
+        assert!(meta.lines().any(|l| l == line), "{line}\n{meta}");
+    }
+    assert!(!meta.contains("Secret") && !meta.contains("DNSSEC") && !meta.contains("China") && !meta.contains("kind,"), "{meta}");
+    assert!(!meta.contains("traffic,"), "{meta}");
 }

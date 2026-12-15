@@ -1,3 +1,32 @@
+# PQSee 0.3.8
+
+## Network and system details in community reports
+
+- `--community-pqc-adoption` now writes a 31-column CSV. It adds the OS version (such as `macOS 26.7.3`), the autonomous system number of the public connection (such as `AS38`) and the link speed of the capture interface in Mbit/s. PQSee keeps the AS number and drops the organization name that IPinfo returns.
+- A second file, `community-pqc-adoption-<id>-metadata.csv`, lists the kernel, CPU, capture day, packet and record counts, extended shares, PQC records by origin and endorsement, and an optional note. Rows have the form `section,field,value`. Add the note with `--community-note "campus Wi-Fi"`.
+- The validator accepts every metadata field only from an allowlist and checks that the metadata matches its report. Older 12-, 21- and 28-column reports remain valid, and a report without metadata is still accepted.
+
+## Share by Box or email
+
+- `--share-box URL` opens a Box upload link and the results folder, so you can drop both files on the page. `--share-email ADDRESS` opens a mail draft with both files in the body, or asks you to attach them when the draft is too long for a mail link.
+- PQSee prints both files before it opens anything. Nothing is sent until you upload the files or send the email. Without these options, the GitHub issue prompt now carries both files in two code blocks.
+
+[Community reporting guide](https://github.com/ncsa/pqsee/blob/v0.3.8/community-pqc-adoption/README.md) · [PQSee 0.3.8 on crates.io](https://crates.io/crates/pqsee/0.3.8)
+
+## Download PQSee 0.3.8
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-0.3.8-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-0.3.8-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-0.3.8-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-0.3.8-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-0.3.8-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.8/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-0.3.8-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.8/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.7
 
 ## MATRIX theme

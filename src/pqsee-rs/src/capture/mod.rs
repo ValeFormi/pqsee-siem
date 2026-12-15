@@ -17,7 +17,7 @@ pub mod live;
 pub mod livestats;
 pub mod tui;
 mod system_info;
-pub use system_info::SystemInfo;
+pub use system_info::{SystemInfo, link_speed_mbps, os_version};
 pub mod json;
 mod oid_names;
 pub mod pcap;

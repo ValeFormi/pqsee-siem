@@ -87,9 +87,18 @@ enum Command {
         /// Show the analysis host OS, kernel, CPU and network counters below the live view and report
         #[arg(long, requires = "live")]
         system_info: bool,
-        /// Save a local aggregate CSV with city, region and country from IPinfo (sees your public IP). Review before opening a public GitHub issue.
+        /// Save a local aggregate CSV with city, region, country and ASN from IPinfo (sees your public IP), and a metadata CSV about the machine and the traffic. Review both before sharing.
         #[arg(long, requires = "interface")]
         community_pqc_adoption: bool,
+        /// With --community-pqc-adoption: a short note for the metadata, such as the kind of network
+        #[arg(long, value_name = "TEXT", requires = "community_pqc_adoption")]
+        community_note: Option<String>,
+        /// With --community-pqc-adoption: open this Box upload link (for example a File Request) and the folder with both files, instead of the GitHub prompt
+        #[arg(long, value_name = "URL", value_parser = community::box_url, requires = "community_pqc_adoption")]
+        share_box: Option<String>,
+        /// With --community-pqc-adoption: open an email draft to this address with both files, instead of the GitHub prompt
+        #[arg(long, value_name = "ADDRESS", value_parser = community::email_address, requires = "community_pqc_adoption")]
+        share_email: Option<String>,
         /// With --live: seconds between two updates of the statistics
         #[arg(long, value_name = "SECONDS", default_value = "1", requires = "live")]
         refresh: f64,
@@ -276,6 +285,9 @@ fn main() -> ExitCode {
             tui,
             system_info: _,
             community_pqc_adoption,
+            community_note,
+            share_box,
+            share_email,
             refresh,
             speed,
             zeek,
@@ -343,6 +355,7 @@ fn main() -> ExitCode {
             }
             // Captures are parsed into temporary hourly archives first.
             let mut capture_seconds = 0;
+            let mut traffic = None;
             let _scratch;
             let archive_dir = if let Some(config) = &live {
                 let Ok(scratch) = tempfile::Builder::new().prefix("pqsee-capture").tempdir() else {
@@ -355,6 +368,7 @@ fn main() -> ExitCode {
                 match capture::run_live_with_info(config, scratch.path(), &options, info.as_ref()) {
                     Ok(parsed) => {
                         capture_seconds = started.elapsed().as_secs_f64().round() as u64;
+                        traffic = Some(parsed.clone());
                         footer = info.as_ref().map(|host| host.report(&parsed));
                         if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
                             eprintln!("Found no SSH, TLS, X.509 or DNSSEC records on {} ({parsed}).", config.interface);
@@ -453,10 +467,24 @@ fn main() -> ExitCode {
                 }
             };
             if community_pqc_adoption {
-                match report::write_community_pqc_adoption(&published.directory, capture_seconds) {
-                    Ok(Some((path, csv))) => {
-                        println!("Local community report saved to {}. Review before sharing. No report uploaded.", path.display());
-                        community_csv = Some(csv);
+                let host = capture::SystemInfo::collect(None);
+                let details = report::CommunityCapture {
+                    os_version: capture::os_version(),
+                    kernel: host.kernel().to_string(),
+                    cpu: host.cpu().to_string(),
+                    link_speed_mbps: live.as_ref().and_then(|config| capture::link_speed_mbps(&config.interface)),
+                    seconds: capture_seconds,
+                    traffic: traffic.take(),
+                    note: community_note.unwrap_or_default(),
+                };
+                match report::write_community_pqc_adoption(&published.directory, &details) {
+                    Ok(Some(exported)) => {
+                        println!(
+                            "Local community report saved to {} with metadata in {}. Review both before sharing. Nothing uploaded.",
+                            exported.report.display(),
+                            exported.metadata.display()
+                        );
+                        community_csv = Some((exported, share_box, share_email));
                     }
                     Ok(None) => eprintln!("No TLS, SSH or X.509 totals to include in the community report."),
                     Err(error) => {
@@ -544,8 +572,19 @@ fn main() -> ExitCode {
     if let Some(text) = footer {
         println!("\n{text}");
     }
-    if let Some(csv) = community_csv {
-        community::offer_issue(&csv);
+    if let Some((exported, share_box, share_email)) = community_csv {
+        let files = [exported.report.as_path(), exported.metadata.as_path()];
+        if share_box.is_none() && share_email.is_none() {
+            community::offer_issue(&exported.csv, &exported.metadata_csv);
+        } else {
+            println!("\nReview the community report before sharing:\n{}\nand its metadata:\n{}", exported.csv, exported.metadata_csv);
+        }
+        if let Some(url) = share_box {
+            community::share_box(&url, &files);
+        }
+        if let Some(address) = share_email {
+            community::share_email(&address, &exported.csv, &exported.metadata_csv, &files);
+        }
     }
     ExitCode::SUCCESS
 }
@@ -553,6 +592,18 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sharing_options_need_the_community_report_and_valid_targets() {
+        let base = ["pqsee", "analyze", "-i", "auto", "--community-pqc-adoption"];
+        for extra in [&["--share-box", "https://app.box.com/f/0123abcd"][..], &["--share-email", "pqc@example.org"],
+                      &["--community-note", "campus Wi-Fi"]] {
+            assert!(Cli::try_parse_from(base.iter().chain(extra)).is_ok(), "{extra:?}");
+            assert!(Cli::try_parse_from(["pqsee", "analyze", "-i", "auto"].iter().chain(extra)).is_err(), "{extra:?}");
+        }
+        assert!(Cli::try_parse_from(base.iter().chain(&["--share-box", "https://evil.org/f/1"])).is_err());
+        assert!(Cli::try_parse_from(base.iter().chain(&["--share-email", "a@b?cc=c@d.org"])).is_err());
+    }
 
     #[test]
     fn community_pqc_adoption_requires_a_live_interface_and_defaults_off() {

@@ -18,6 +18,10 @@ KINDS = ("kem", "hybrid_kem", "signature", "hybrid_signature", "composite_signat
 DETAIL_HEADER = HEADER + "," + ",".join(KINDS)
 ALGORITHM_HEADER = (DETAIL_HEADER + ",algorithm_name,algorithm_family,algorithm_type,"
                     "algorithm_origin,standardization_status,algorithm_records,algorithm_percentage")
+# The 31-column format adds the OS version after the OS family, and the network's
+# autonomous system and the capture interface's link speed after the country.
+NETWORK_HEADER = ALGORITHM_HEADER.replace(",os,", ",os,os_version,", 1).replace(
+    ",country,", ",country,asn,link_speed_mbps,", 1)
 MAX_BYTES = 256 * 1024
 MEASURES = {
     "TLS": {"hybrid_key_exchange", "hybrid_key_exchange_established_only"},
@@ -60,6 +64,93 @@ def validate_algorithm(key, info):
     require(info in approved[catalog] or info in approved[field], "Unapproved algorithm or metadata")
 
 
+METADATA_BYTES = 64 * 1024
+PROTOCOL = r"(TLS|SSH|X\.509|DNSSEC|QUIC)\.[a-z][a-z0-9_]{0,59}\.(in_use|offered)"
+CAPTURE_FIELDS = {
+    "pqsee_version": r"[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}",
+    "os": r"windows|linux|macos",
+    "os_version": r"([A-Za-z][A-Za-z0-9 ._()/+-]{0,59})?",
+    "kernel": r"([A-Za-z0-9][A-Za-z0-9 ._()/;:+@-]{0,119})?",
+    "cpu": r"([A-Za-z0-9][A-Za-z0-9 ._()/;:+@-]{0,119})?",
+    "link_speed_mbps": r"([1-9][0-9]{0,7})?",
+    "asn": r"(AS[1-9][0-9]{0,9})?",
+    "duration_seconds": r"0|[1-9][0-9]{0,19}",
+    "capture_date": r"20[0-9]{2}-[01][0-9]-[0-3][0-9]",
+}
+TRAFFIC_FIELDS = ("packets", "tcp_segments", "udp_datagrams", "tunneled", "other_packets", "connections",
+                  "ssl_records", "ssh_records", "x509_records", "dnssec_records")
+NOTE = r"([A-Za-z0-9][A-Za-z0-9 ._()/;:'?!+@-]{0,199})?"
+
+
+def metadata_path(report):
+    return report.with_name(report.name.removesuffix(".csv") + "-metadata.csv")
+
+
+def validate_metadata(path, raw, report=None):
+    """Check a metadata file against its allowlist and the report it describes.
+
+    `report` is the report's (path, raw); the metadata must carry its ID and
+    repeat its version, OS, OS version, duration, ASN and link speed."""
+    require(len(raw) <= METADATA_BYTES, "Metadata is too large")
+    text = raw.decode("utf-8").replace("\r\n", "\n")
+    require(re.fullmatch(r"community-pqc-adoption-[0-9a-f]{16}-metadata\.csv", path.name), "Invalid metadata filename")
+    require(text.endswith("\n"), "Invalid metadata")
+    lines = text.removesuffix("\n").split("\n")
+    require(lines[0] == "section,field,value", "Invalid metadata header")
+    seen = {}
+    for line in lines[1:]:
+        fields = line.split(",")
+        require(len(fields) == 3, "Unexpected metadata column count")
+        section, field, value = fields
+        require((section, field) not in seen, "Repeated metadata field")
+        seen[section, field] = value
+        if section == "capture":
+            require(field in CAPTURE_FIELDS and re.fullmatch(CAPTURE_FIELDS[field], value), "Invalid capture metadata")
+        elif section == "traffic":
+            require(field in TRAFFIC_FIELDS and re.fullmatch(r"0|[1-9][0-9]{0,19}", value), "Invalid traffic metadata")
+        elif section == "extended":
+            match = re.fullmatch(r"(0|[1-9][0-9]{0,19})/([1-9][0-9]{0,19})", value)
+            require(re.fullmatch(PROTOCOL, field) and match and int(match[1]) <= int(match[2]),
+                    "Invalid extended metadata")
+        elif section in ("origin", "endorsed_by"):
+            require(re.fullmatch(r"[A-Za-z][A-Za-z0-9 _-]{0,39}\." + PROTOCOL, field)
+                    and re.fullmatch(r"[1-9][0-9]{0,19}", value), "Invalid origin metadata")
+        else:
+            require(section == "note" and field == "note" and re.fullmatch(NOTE, value), "Invalid metadata section")
+    require(all(("capture", field) in seen for field in CAPTURE_FIELDS), "Missing capture metadata")
+    traffic = [("traffic", field) in seen for field in TRAFFIC_FIELDS]
+    require(all(traffic) or not any(traffic), "Incomplete traffic metadata")
+    require(("note", "note") in seen, "Missing note")
+    if report is not None:
+        report_path, report_raw = report
+        require(path == metadata_path(report_path), "Metadata must carry its report's ID")
+        header, first = report_raw.decode("utf-8").replace("\r\n", "\n").split("\n")[:2]
+        if header == NETWORK_HEADER:
+            values = dict(zip(header.split(","), first.split(",")))
+            for field in ("pqsee_version", "os", "os_version", "duration_seconds", "asn", "link_speed_mbps"):
+                require(seen["capture", field] == values[field], "Metadata does not match the report")
+    return seen
+
+
+def without_network_fields(lines):
+    """Check the OS version, ASN and link speed, then drop them for the older checks."""
+    width = len(NETWORK_HEADER.split(","))
+    network = None
+    stripped = [ALGORITHM_HEADER]
+    for line in lines[1:]:
+        fields = line.split(",")
+        require(len(fields) == width, "Unexpected column count")
+        os_version, asn, speed = fields[2], fields[7], fields[8]
+        require(not os_version or re.fullmatch(r"[A-Za-z][A-Za-z0-9 ._()/+-]{0,59}", os_version),
+                "Invalid OS version")
+        require(not asn or (re.fullmatch(r"AS[1-9][0-9]{0,9}", asn) and int(asn[2:]) < 2**32), "Invalid ASN")
+        require(not speed or re.fullmatch(r"[1-9][0-9]{0,7}", speed), "Invalid link speed")
+        require(network is None or network == (os_version, asn, speed), "Inconsistent capture metadata")
+        network = os_version, asn, speed
+        stripped.append(",".join(fields[:2] + fields[3:7] + fields[9:]))
+    return stripped
+
+
 def validate(path, raw, algorithms=None):
     require(len(raw) <= MAX_BYTES, "Report is too large")
     text = raw.decode("utf-8").replace("\r\n", "\n")
@@ -67,6 +158,8 @@ def validate(path, raw, algorithms=None):
     require(path == DIRECTORY / f"community-pqc-adoption-{digest}.csv",
             "Use the original generated filename and contents")
     lines = text.removesuffix("\n").split("\n")
+    if lines[0] == NETWORK_HEADER:
+        lines = without_network_fields(lines)
     require(text.endswith("\n") and lines[0] in (HEADER, DETAIL_HEADER, ALGORITHM_HEADER)
             and len(lines) >= 2, "Invalid header or empty report")
     detailed = lines[0] != HEADER
@@ -142,12 +235,23 @@ def check_change(base, merge, expected_head):
             "The base or PR changed. Revalidate the latest revision.")
     # Inspect Git objects without checking out or executing contributor files.
     diff = git("diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, merge).split(b"\0")
-    require(len(diff) == 3, "Submit exactly one new CSV per pull request")
-    info, name, _ = diff
-    _, mode, _, blob, status = info.split()
-    require(status == b"A" and mode == b"100644", "Only new regular files are allowed")
-    require(int(git("cat-file", "-s", blob)) <= MAX_BYTES, "Report is too large")
-    validate(Path(name.decode("ascii")), git("cat-file", "blob", blob))
+    require(len(diff) in (3, 5), "Submit one new report CSV, optionally with its metadata CSV")
+    entries = {}
+    for info, name in zip(diff[:-1:2], diff[1::2]):
+        _, mode, _, blob, status = info.split()
+        require(status == b"A" and mode == b"100644", "Only new regular files are allowed")
+        entries[Path(name.decode("ascii"))] = blob
+    reports = [path for path in entries if not path.name.endswith("-metadata.csv")]
+    require(len(reports) == 1 and len(entries) == len(diff) // 2, "Submit exactly one new report CSV")
+    report = reports[0]
+    require(len(entries) == 1 or metadata_path(report) in entries, "The second file must be the report's metadata")
+    files = {}
+    for path, blob in entries.items():
+        require(int(git("cat-file", "-s", blob)) <= MAX_BYTES, "Report is too large")
+        files[path] = git("cat-file", "blob", blob)
+    validate(report, files[report])
+    if len(files) == 2:
+        validate_metadata(metadata_path(report), files[metadata_path(report)], (report, files[report]))
 
 
 def summary():
@@ -155,8 +259,12 @@ def summary():
     breakdown = defaultdict(lambda: [0] * len(KINDS))
     named_totals = defaultdict(int)
     denominators = defaultdict(int)
-    files = sorted(DIRECTORY.glob("*.csv"))
+    files = sorted(path for path in DIRECTORY.glob("*.csv") if not path.name.endswith("-metadata.csv"))
+    described = 0
     for path in files:
+        if metadata_path(path).exists():
+            validate_metadata(metadata_path(path), metadata_path(path).read_bytes(), (path, path.read_bytes()))
+            described += 1
         details = {}
         rows = validate(path, path.read_bytes(), details)
         for (key, info), records in details.items():
@@ -168,7 +276,8 @@ def summary():
             for index, count in enumerate(counts):
                 breakdown[key][index] += count
     print("# Community PQC adoption\n")
-    print(f"{len(files)} voluntary report{'s' if len(files) != 1 else ''}. These observations do not estimate global adoption.\n")
+    print(f"{len(files)} voluntary report{'s' if len(files) != 1 else ''}, {described} with capture metadata. "
+          "These observations do not estimate global adoption.\n")
     if totals:
         print("| Protocol | Measure | PQC records | Records with an algorithm | PQC share |")
         print("|---|---|---:|---:|---:|")

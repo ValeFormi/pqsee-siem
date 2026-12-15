@@ -1,5 +1,6 @@
 //! Local, opt-in information about the machine running the analysis.
 //! Collect once per run. Never query hostnames, addresses, or remote services.
+//! The OS version and link speed also feed the opt-in community report.
 
 #[derive(Clone, Debug)]
 pub struct SystemInfo {
@@ -42,6 +43,14 @@ impl SystemInfo {
         }
     }
 
+    pub fn kernel(&self) -> &str {
+        &self.kernel
+    }
+
+    pub fn cpu(&self) -> &str {
+        &self.cpu
+    }
+
     pub(super) fn rows(&self, tcp: u64, udp: u64) -> [(&'static str, String); 2] {
         [
             ("System", format!("{} | Kernel {} | CPU {}", self.os, self.kernel, self.cpu)),
@@ -61,6 +70,81 @@ impl SystemInfo {
             .map(|(label, value)| format!("{label:<10}{value}"))
             .join("\n")
     }
+}
+
+/// The OS name and version for the community report, such as "macOS 26.7.3",
+/// "Ubuntu 24.04.1 LTS" or "Windows NT 10.0.26100".
+pub fn os_version() -> String {
+    let (os, kernel, _) = platform();
+    let version = if cfg!(windows) { format!("{os} {kernel}") } else { os };
+    clean(&version)
+}
+
+/// The negotiated link speed of `interface` in Mbit/s, when the system reports one.
+pub fn link_speed_mbps(interface: &str) -> Option<u64> {
+    let bits = link_speed(interface)?;
+    (bits >= 1_000_000).then_some(bits / 1_000_000)
+}
+
+#[cfg(target_os = "linux")]
+fn link_speed(interface: &str) -> Option<u64> {
+    // The kernel reports Mbit/s, or -1 when the link is down or unknown.
+    if interface.contains('/') || interface.starts_with('.') {
+        return None;
+    }
+    let mbps: i64 = std::fs::read_to_string(format!("/sys/class/net/{interface}/speed")).ok()?.trim().parse().ok()?;
+    u64::try_from(mbps).ok()?.checked_mul(1_000_000)
+}
+
+#[cfg(target_os = "macos")]
+fn link_speed(interface: &str) -> Option<u64> {
+    let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: getifaddrs fills a list that freeifaddrs releases below.
+    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+        return None;
+    }
+    let mut speed = None;
+    let mut entry = list;
+    while !entry.is_null() {
+        // SAFETY: each entry and its name stay valid until freeifaddrs; the
+        // data of an AF_LINK address is the interface's if_data.
+        unsafe {
+            let ifa = &*entry;
+            if !ifa.ifa_addr.is_null()
+                && i32::from((*ifa.ifa_addr).sa_family) == libc::AF_LINK
+                && !ifa.ifa_data.is_null()
+                && std::ffi::CStr::from_ptr(ifa.ifa_name).to_bytes() == interface.as_bytes()
+            {
+                speed = Some(u64::from((*(ifa.ifa_data as *const libc::if_data)).ifi_baudrate));
+                break;
+            }
+            entry = ifa.ifa_next;
+        }
+    }
+    // SAFETY: list came from getifaddrs and is freed once.
+    unsafe { libc::freeifaddrs(list) };
+    speed.filter(|&bits| bits > 0)
+}
+
+#[cfg(windows)]
+fn link_speed(interface: &str) -> Option<u64> {
+    use windows_sys::Win32::NetworkManagement::IpHelper::{ConvertInterfaceAliasToLuid, GetIfEntry2, MIB_IF_ROW2};
+    let alias: Vec<u16> = interface.encode_utf16().chain([0]).collect();
+    // SAFETY: MIB_IF_ROW2 is plain data; the alias is NUL terminated and the
+    // row is writable, keyed by the LUID that the alias names.
+    unsafe {
+        let mut row: MIB_IF_ROW2 = std::mem::zeroed();
+        if ConvertInterfaceAliasToLuid(alias.as_ptr(), &mut row.InterfaceLuid) != 0 || GetIfEntry2(&mut row) != 0 {
+            return None;
+        }
+        // Windows reports u64::MAX when the speed is unknown.
+        Some(row.ReceiveLinkSpeed).filter(|&bits| bits > 0 && bits != u64::MAX)
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+fn link_speed(_: &str) -> Option<u64> {
+    None
 }
 
 #[cfg(target_os = "linux")]
@@ -153,4 +237,12 @@ fn platform() -> (String, String, String) {
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn platform() -> (String, String, String) {
     (std::env::consts::OS.into(), "unknown".into(), String::new())
+}
+
+#[test]
+fn os_version_and_link_speed_are_plain() {
+    let version = os_version();
+    assert!(!version.is_empty() && !version.contains(','), "{version}");
+    assert_eq!(link_speed_mbps("no-such-interface0"), None);
+    assert_eq!(link_speed_mbps("../etc"), None);
 }

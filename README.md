@@ -64,25 +64,25 @@ In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-tha
 
 ## Getting started
 
-Start in an empty, writable folder. Each one-liner downloads [PQSee 0.3.7](https://github.com/ncsa/pqsee/releases/tag/v0.3.7) and verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.7/SHA256SUMS). You can compile PQSee from source as well.
+Start in an empty, writable folder. Each one-liner downloads [PQSee 0.3.8](https://github.com/ncsa/pqsee/releases/tag/v0.3.8) and verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.8/SHA256SUMS). You can compile PQSee from source as well.
 
 <details>
 <summary><strong>1. Installing PQSee</strong></summary>
 
-The install command prints `pqsee 0.3.7` and leaves `pqsee` or `pqsee.exe` in the current folder. No Rust, Python or Zeek installation is required.
+The install command prints `pqsee 0.3.8` and leaves `pqsee` or `pqsee.exe` in the current folder. No Rust, Python or Zeek installation is required.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh && bash install.sh
 ```
 
 **Windows CMD or PowerShell** (x64)
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd && call .\install.cmd"
 ```
 
 </details>
@@ -94,12 +94,12 @@ Run PQSee on the [synthetic Zeek logs](data/sample). The command also checks the
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh && bash install.sh sample
 ```
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd && call .\install.cmd sample"
 ```
 
 The sample shows PQC key exchange in **2 of 3 TLS connections (66.7%)** and **2 of 4 SSH sessions (50%)**. These percentages count records that name a key exchange. The [sample packet captures](data/pqc-pcaps/README.md) cover additional algorithms and protocols.
@@ -108,12 +108,12 @@ Replace `/path/to/zeek-logs` or `C:\zeek-logs` with the path to [your own Zeek l
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 Once PQSee is installed, run `./pqsee analyze PATH --summary` or `.\pqsee.exe analyze PATH --summary`. For a Windows path with spaces, use the direct form with quotes, such as `.\pqsee.exe analyze "C:\Zeek logs" --summary`.
@@ -127,12 +127,12 @@ The command opens the [interactive dashboard](src/getting-started/README.md#inte
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh live --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh && bash install.sh live --duration 60
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd live --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd && call .\install.cmd live --duration 60"
 ```
 
 <details>
@@ -157,14 +157,14 @@ PQSee asks [IPinfo](https://ipinfo.io/) for your approximate location. IPinfo se
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh community --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh && bash install.sh community --duration 60
 ```
 
 **Windows CMD or PowerShell** (open it **as Administrator**)
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd community --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd && call .\install.cmd community --duration 60"
 ```
 
 Press **Enter** to keep the report local. Choosing **y** opens a prefilled GitHub issue and sends the CSV to GitHub in the URL. Creating the issue makes the report public.
@@ -183,12 +183,12 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.sh && bash install.sh live --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.sh && bash install.sh live --duration 60
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.7/install.cmd && call .\install.cmd live --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.8/install.cmd && call .\install.cmd live --duration 60"
 ```
 
 <details>

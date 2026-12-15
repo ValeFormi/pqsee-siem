@@ -316,4 +316,4 @@ mod summary_tests {
 }
 
 mod community;
-pub use community::export as write_community_pqc_adoption;
+pub use community::{Capture as CommunityCapture, Exported as CommunityReport, export as write_community_pqc_adoption};

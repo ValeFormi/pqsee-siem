@@ -10,21 +10,32 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from check import DIRECTORY, validate
+from check import DIRECTORY, metadata_path, validate, validate_metadata
 
 TITLE = "Community PQC adoption report"
 API = "https://api.github.com/repos/ncsa/pqsee"
 
 
-def parse(body):
-    match = re.fullmatch(r"```csv\n(.+\n)```\n?", body.replace("\r\n", "\n"), re.DOTALL)
+def parse_all(body):
+    """The report, and its metadata when a second CSV block follows."""
+    match = re.fullmatch(r"```csv\n([^`]+\n)```(?:\n\n```csv\n([^`]+\n)```)?\n?",
+                         body.replace("\r\n", "\n"))
     if not match:
-        raise ValueError("Expected a single CSV code block")
+        raise ValueError("Expected the report CSV block, optionally followed by its metadata CSV block")
     raw = match[1].encode("utf-8")
     digest = hashlib.sha256(raw).hexdigest()[:16]
     path = DIRECTORY / f"community-pqc-adoption-{digest}.csv"
     validate(path, raw)
-    return path, raw
+    files = [(path, raw)]
+    if match[2]:
+        metadata = match[2].encode("utf-8")
+        validate_metadata(metadata_path(path), metadata, (path, raw))
+        files.append((metadata_path(path), metadata))
+    return files
+
+
+def parse(body):
+    return parse_all(body)[0]
 
 
 def api(method, endpoint, **data):
@@ -62,13 +73,14 @@ def store(path, raw, number):
 def process(issue):
     if issue["title"] != TITLE or "pull_request" in issue:
         return "ignored"
-    path, raw = parse(issue["body"] or "")
+    files = parse_all(issue["body"] or "")
     number = int(issue["number"])
     endpoint = f"/issues/{number}"
     current = api("GET", endpoint)
     if current["state"] != "open" or current["title"] != TITLE or current["body"] != issue["body"]:
         return "changed or closed"
-    result = store(path, raw, number)
+    results = [store(path, raw, number) for path, raw in files]
+    result = "accepted" if "accepted" in results else results[0]
     api("PATCH", endpoint, state="closed", state_reason="completed")
     return result
 
