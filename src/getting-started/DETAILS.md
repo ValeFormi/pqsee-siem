@@ -36,10 +36,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.5 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
+Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.6 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-source.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -72,7 +72,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#2-live-capture) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-source.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -81,10 +81,10 @@ cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
 For live capture, open **Command Prompt or PowerShell as Administrator** in the folder containing `pqsee.exe`. For the source build above, that folder is `pqsee\src\pqsee-rs\target\release`.
 
 ```cmd
-.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30
+.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 60
 ```
 
-Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait 30 seconds for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 30` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
+Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait 60 seconds for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 60` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
 
 PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 
@@ -248,18 +248,18 @@ sudo pqsee analyze -i eth0 --live --system-info --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 ```
 
-We recorded the 30-second demo above step 1 with PQSee 0.3.3 on the Mac’s loopback interface.
+We recorded the 30-second demo above step 1 with PQSee 0.3.5 in the NEON theme on the Mac’s loopback interface.
 
 ```sh
-pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic
+sudo env PQSEE_THEME=neon pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic
 ```
 
-We made local TLS and QUIC connections and replayed SSH and DNSSEC messages from the sample captures over local sockets. The last dashboard refresh shows PQC in 32 of 64 records (50%). These counts reflect the mix we chose for the test.
+Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-handshakes.pcap`](../../data/pqc-pcaps/real/README.md), ML-DSA-44 DNSSEC answers from the sample captures, and QUIC handshakes that we had recorded with public web servers. The last dashboard refresh shows PQC in 48 of 124 records (38.7%). These counts reflect the mix we chose for the test.
 
-- Nine of 14 SSH key exchanges used hybrid ML-KEM and X25519. The other five used Curve25519.
-- Seven DNSSEC signatures used ML-DSA-44 and seven used ECDSA. The DNSKEY row counts individual keys, so its total differs from the signature count.
-- The final live view shows nine TLS key exchanges using X25519MLKEM768 and five using P-256.
-- Seven QUIC connections used X25519MLKEM768 and seven used X25519. The QUIC row shows 50% PQC use.
+- Four of seven SSH key exchanges were hybrid: ML-KEM-768 with X25519 (two) or P-256 (one), and sntrup761 with X25519 (one). The other three used Curve25519, ECDH P-256 and Diffie-Hellman group 14.
+- Three of 12 DNSSEC signatures used ML-DSA-44, and the rest were classical. The DNSKEY row counts individual keys, so its total differs from the signature count.
+- The final live view shows 16 TLS key exchanges using X25519MLKEM768 and 45 using x25519 or secp384r1. In many classical ones, the client offered X25519MLKEM768 and the server chose x25519, so **UPGRADE TARGETS** names those servers.
+- Seven of 15 QUIC connections used X25519MLKEM768 and eight used X25519. The QUIC row shows 46.7% PQC use.
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 

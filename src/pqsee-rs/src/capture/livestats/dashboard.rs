@@ -33,6 +33,13 @@ const DETAIL_ROWS: usize = 5;
 const CHART_MAX: usize = 15;
 /// Longer algorithm names are cut, so counts stay near their names.
 const NAME_MAX: usize = 32;
+/// Upgrade target rows that a tall terminal shows.
+const TARGET_ROWS: usize = 12;
+/// Columns of the upgrade targets after the destination, each with the space before it.
+const PROTOCOL: usize = 6;
+const CLIENT: usize = 17;
+const CHOICE: usize = 19;
+const ACTION: usize = 8;
 
 type Cells = Vec<(char, Style)>;
 
@@ -51,6 +58,25 @@ fn joined(cells: Cells) -> Line {
         }
     }
     line
+}
+
+/// `text` cut to `width` columns, with `~` marking a cut.
+fn clip(text: &str, width: usize) -> String {
+    if text.chars().count() <= width || width == 0 {
+        return text.to_string();
+    }
+    let cut: String = text.chars().take(width - 1).collect();
+    format!("{cut}~")
+}
+
+/// A server cut to `width` columns in its name, so the port stays visible.
+fn clip_host(destination: &str, width: usize) -> String {
+    match destination.rsplit_once(':') {
+        Some((host, port)) if port.parse::<u16>().is_ok() && port.len() + 3 < width => {
+            format!("{}:{port}", clip(host, width - port.len() - 1))
+        }
+        _ => clip(destination, width),
+    }
 }
 
 /// `line` cut or padded to exactly `width` columns.
@@ -189,6 +215,7 @@ struct Sample {
     client_offers: (u64, u64),
     application_kex: (u64, u64),
     events: VecDeque<PqcEvent>,
+    targets: Vec<Target>,
     traffic: Traffic,
     rate: String,
     measures: Vec<(u8, Observation)>,
@@ -204,7 +231,8 @@ impl Sample {
         let mut counts = lock(&stats.counts);
         let now = stats.seconds();
         LiveStats::update_rates(&mut counts, &traffic, now);
-        let (unique, pqc_records) = counts.tally.pqc_totals();
+        let unique = counts.tally.pqc_totals().0;
+        let (pqc_records, records) = counts.record_totals();
         let mut measures = Vec::new();
         for (layer, _, rows) in LAYERS {
             for row in rows.iter().copied().filter(|&r| stats.has(r)) {
@@ -218,7 +246,7 @@ impl Sample {
         }
         Self {
             elapsed: now as u64,
-            records: counts.records,
+            records,
             pqc_records,
             packet_rate: counts.packet_rate.round() as u64,
             client_offers: counts.tally.client_offers(),
@@ -226,6 +254,7 @@ impl Sample {
                 .gauge(APPLICATION, &counts)
                 .map_or((0, 0), |(_, part, total)| (part, total)),
             events: counts.pqc_events.clone(),
+            targets: counts.targets(TARGET_ROWS),
             traffic,
             rate: rate_text(counts.bit_rate),
             measures,
@@ -253,6 +282,12 @@ struct Dashboard {
     offset: usize,
     refresh: f64,
     notice: Option<String>,
+    /// The upgrade targets replace the recent events.
+    targets: bool,
+    /// Server names and addresses are masked.
+    redact: bool,
+    /// The NEON theme: rounded frames, segmented bars and a step trace.
+    neon: bool,
 }
 
 impl Dashboard {
@@ -273,6 +308,9 @@ impl Dashboard {
             offset: 0,
             refresh: stats.setup.refresh.clamp(0.1, 3600.0),
             notice: None,
+            targets: false,
+            redact: false,
+            neon: std::env::var("PQSEE_THEME").is_ok_and(|theme| theme.eq_ignore_ascii_case("neon")),
         }
     }
 
@@ -306,6 +344,12 @@ impl Dashboard {
             Key::Help => self.help = !self.help,
             Key::ToggleChart => self.chart = !self.chart,
             Key::ToggleWire => self.hex = !self.hex,
+            Key::Targets => self.targets = !self.targets,
+            Key::Theme => self.neon = !self.neon,
+            Key::Redact => {
+                self.redact = !self.redact;
+                self.notice = Some(if self.redact { "Servers masked" } else { "Servers shown" }.into());
+            }
             Key::Faster | Key::Slower => {
                 let factor = if key == Key::Faster { 0.5 } else { 2.0 };
                 self.refresh = (self.refresh * factor).clamp(0.1, 3600.);
@@ -443,21 +487,29 @@ impl Dashboard {
             if let Some(prev) = previous {
                 if prev.abs_diff(y) > 1 {
                     for row in &mut grid[prev.min(y) + 1..prev.max(y)] {
-                        row[x] = '|';
+                        row[x] = g.plot[4];
                     }
                 }
                 grid[y][x] = if prev > y {
-                    '/'
+                    g.plot[1]
                 } else if prev < y {
-                    '\\'
+                    g.plot[2]
                 } else {
-                    '-'
+                    g.plot[3]
                 };
+                // A step trace turns at the old level and again at the new one.
+                if let Some([rise_from, rise_to, fall_from, fall_to]) = g.corners
+                    && prev != y
+                {
+                    let (from, to) = if prev > y { (rise_from, rise_to) } else { (fall_from, fall_to) };
+                    grid[prev][x] = from;
+                    grid[y][x] = to;
+                }
             } else {
-                grid[y][x] = '*';
+                grid[y][x] = g.plot[0];
             }
             if x == cols - 1 {
-                grid[y][x] = '*';
+                grid[y][x] = g.plot[0];
             }
             previous = Some(y);
         }
@@ -482,7 +534,7 @@ impl Dashboard {
                     } else if y == 0 && x < caption.len() {
                         (caption[x], Style::Dim)
                     } else {
-                        (if x % 8 == 0 { '.' } else { ' ' }, Style::Dim)
+                        (if x % 8 == 0 { g.plot[5] } else { ' ' }, Style::Dim)
                     }
                 });
                 line.0.extend(joined(cells.collect()).0);
@@ -504,7 +556,7 @@ impl Dashboard {
         rule.title(cols.offered_end() + (span - 10).div_ceil(2), title("PQC IN USE"));
         if cols.name > 0 {
             let room = cols.algorithm_width();
-            let name = ["TOP PQC ALGORITHM", "TOP ALGORITHM", "ALGORITHM"]
+            let name = ["TOP ALGORITHM", "ALGORITHM"]
                 .into_iter()
                 .find(|name| name.len() <= room)
                 .unwrap_or("");
@@ -576,25 +628,36 @@ impl Dashboard {
 
     // Names are sorted by frequency. The count belongs to the one name shown.
     // The detail rows (d) list every observed algorithm.
-    fn top_algorithm(m: &Observation, cols: Columns) -> Line {
-        let count = |n: u64| {
-            let text = n.to_string();
-            format!(" {:>COUNT$}", if text.len() <= COUNT { text } else { compact(n) })
-        };
-        if m.used.1 == 0 || cols.name == 0 {
+    fn top_algorithm(m: &Observation, cols: Columns, g: &Glyphs) -> Line {
+        if m.used.1 == 0 || cols.name < 2 {
             return Line::default();
         }
+        // A mark, the name and its count, right-aligned at the edge of the
+        // count column. A long name may use the padding of a short count.
+        let area = cols.algorithm_width();
+        let named = |mark: char, style: Style, name: &str, n: Option<u64>| {
+            let count = n.map(|n| {
+                let text = n.to_string();
+                if text.len() <= COUNT { text } else { compact(n) }
+            });
+            let room = area - 1 - count.as_ref().map_or(0, |count| count.len() + 1);
+            let name = clip(name, room);
+            let gap = area - 1 - name.chars().count() - count.as_ref().map_or(0, String::len);
+            let line = Line::of(style, format!("{mark}{name}")).add(Style::Plain, " ".repeat(gap));
+            match count {
+                Some(count) => line.add(if style == Style::Dim { Style::Dim } else { Style::Plain }, count),
+                None => line,
+            }
+        };
         if let Some((name, n, _)) = m.names.iter().find(|(_, _, tag)| *tag == Tag::Pqc) {
-            let name = if name.chars().count() > cols.name {
-                format!("{}~", fit(name, cols.name - 1))
-            } else {
-                fit(name, cols.name)
-            };
-            Line::of(Style::Pqc, name).add(Style::Plain, count(*n))
+            named(g.marks.0, Style::Pqc, name, Some(*n))
         } else if m.names.iter().any(|(_, _, tag)| *tag == Tag::Unlisted) || m.used.0 > 0 {
-            Line::of(Style::Warn, "Unlisted")
+            named(g.marks.2, Style::Warn, "Unlisted", None)
+        } else if let Some((name, n, _)) = m.names.iter().find(|(_, _, tag)| *tag == Tag::Classical) {
+            // The classical algorithm that PQC should replace.
+            named(g.marks.1, Style::Warn, name, Some(*n))
         } else {
-            Line::of(Style::Dim, fit("No PQC", cols.name)).add(Style::Dim, count(0))
+            named(g.marks.1, Style::Dim, "No PQC", Some(0))
         }
     }
 
@@ -691,7 +754,7 @@ impl Dashboard {
                 TRANSPORT => match self.measures(TRANSPORT).next() {
                     Some(quic) => {
                         let label = Self::label("TRANSPORT (QUIC)", true, highlight, cursor, g);
-                        Self::measure_row(cols, label, quic.offer, quic.used, Self::top_algorithm(quic, cols), g)
+                        Self::measure_row(cols, label, quic.offer, quic.used, Self::top_algorithm(quic, cols, g), g)
                     }
                     None => Self::text_row(label, Line::of(Style::Dim, "QUIC needs --extended")),
                 },
@@ -733,7 +796,7 @@ impl Dashboard {
                     room -= 1;
                     let cursor = highlight && self.measure == i;
                     let label = Self::label(m.title, false, cursor, cursor, g);
-                    let algorithm = Self::top_algorithm(m, cols);
+                    let algorithm = Self::top_algorithm(m, cols, g);
                     lines.push(boxed(g, vec![(Self::measure_row(cols, label, m.offer, m.used, algorithm, g), inner)]));
                     if cursor {
                         details(&mut lines, &mut extra);
@@ -755,7 +818,8 @@ impl Dashboard {
     /// The most recent events, oldest first, so new ones arrive at the bottom.
     fn event_lines(&self, rows: usize, width: usize) -> Vec<Line> {
         let count = rows.min(MAX_EVENTS);
-        let mut events = self.sample.events.iter().take(count).rev();
+        // The newest event comes first.
+        let mut events = self.sample.events.iter().take(count);
         // Keep room for X25519+ML-KEM-768 on compact screens whenever the types allow it.
         let type_width = events
             .clone()
@@ -790,12 +854,18 @@ impl Dashboard {
             } else {
                 pqc.to_string()
             };
-            lines.push(
-                Line::of(Style::Dim, format!("{time} "))
-                    .add(Style::Bold, format!("{kind:<type_width$} "))
-                    .add(Style::Plain, prefix)
-                    .add(if events.len() == 0 { Style::Pqc } else { Style::Good }, name),
-            );
+            let used = 9 + type_width + 1 + prefix.len() + name.chars().count();
+            let mut line = Line::of(Style::Dim, format!("{time} "))
+                .add(Style::Bold, format!("{kind:<type_width$} "))
+                .add(Style::Plain, prefix)
+                .add(if i == 0 { Style::Pqc } else { Style::Good }, name);
+            // The server, when the record names one and there is room.
+            if let Some(destination) = &event.destination
+                && width >= used + 14
+            {
+                line = line.add(Style::Dim, format!("  {}", clip_host(&self.masked(destination), width - used - 2)));
+            }
+            lines.push(line);
         }
         lines
     }
@@ -841,7 +911,7 @@ impl Dashboard {
         lines
     }
 
-    fn help_entries(g: &Glyphs) -> [(&str, &'static str); 12] {
+    fn help_entries(g: &Glyphs) -> [(&str, &'static str); 15] {
         [
             (g.arrows.0, "move the cursor"),
             ("1-4", "jump to a layer"),
@@ -849,6 +919,9 @@ impl Dashboard {
             ("d", "list row algorithms"),
             (", .", "scroll that list"),
             ("h", "wire header bytes"),
+            ("t", "upgrade targets"),
+            ("r", "mask server names"),
+            ("v", "NEON/classic theme"),
             ("c", "show/hide chart"),
             ("p", "freeze/resume view"),
             ("+ -", "refresh rate"),
@@ -859,11 +932,11 @@ impl Dashboard {
     }
 
     fn help_columns(inner: usize) -> usize {
-        ((inner + 2) / 28).max(1)
+        ((inner + 2) / 26).max(1)
     }
 
     fn help_rows(inner: usize) -> usize {
-        12usize.div_ceil(Self::help_columns(inner))
+        Self::help_entries(&UTF8).len().div_ceil(Self::help_columns(inner))
     }
 
     // Column by column, so related keys stay together.
@@ -887,8 +960,83 @@ impl Dashboard {
     }
 
     /// One line of keys below the frame, with the catalog total or a notice.
+    /// The glyphs of the current theme. A terminal without Unicode gets ASCII.
+    fn glyphs(&self, unicode: bool) -> &'static Glyphs {
+        match (unicode, self.neon) {
+            (false, _) => &ASCII,
+            (true, true) => &NEON,
+            (true, false) => &UTF8,
+        }
+    }
+
+    /// A server name or address, or a stable stand-in when servers are masked.
+    fn masked(&self, destination: &str) -> String {
+        if !self.redact {
+            return destination.to_string();
+        }
+        let (host, port) = match destination.rsplit_once(':') {
+            Some((host, port)) if port.parse::<u16>().is_ok() && (!host.contains(':') || host.starts_with('[')) => (host, Some(port)),
+            _ => (destination, None),
+        };
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::hash::DefaultHasher::new();
+        host.hash(&mut hasher);
+        let masked = format!("server-{:04x}", hasher.finish() & 0xffff);
+        port.map_or(masked.clone(), |port| format!("{masked}:{port}"))
+    }
+
+    /// The key exchanges by server, with who should upgrade: the server when
+    /// the client offered PQC, the client when it offered none.
+    fn target_lines(&self, rows: usize, width: usize) -> Vec<Line> {
+        let client = if width >= 64 { CLIENT } else { 0 };
+        let destination = width.saturating_sub(PROTOCOL + client + CHOICE + ACTION + COUNT + 1).max(1);
+        let mut lines = Vec::with_capacity(rows);
+        let mut header = Line::of(Style::Dim, fit("SERVER", destination)).add(Style::Dim, fit(" PROTO", PROTOCOL));
+        if client > 0 {
+            header = header.add(Style::Dim, fit(" CLIENT OFFERED", client));
+        }
+        header = header
+            .add(Style::Dim, fit(" SERVER CHOSE", CHOICE))
+            .add(Style::Dim, fit(" UPGRADE", ACTION))
+            .add(Style::Dim, format!(" {:>COUNT$}", "COUNT"));
+        lines.push(header);
+        if self.sample.targets.is_empty() {
+            lines.push(Line::of(Style::Dim, "Waiting for TLS, QUIC or SSH key exchanges"));
+        }
+        for target in &self.sample.targets {
+            if lines.len() >= rows {
+                break;
+            }
+            let key = &target.key;
+            let mut line = Line::of(Style::Plain, fit(&clip_host(&self.masked(&key.destination), destination), destination))
+                .add(Style::Plain, format!(" {:<w$}", key.protocol, w = PROTOCOL - 1));
+            if client > 0 {
+                let (style, text) = match key.offered {
+                    Some(Some(name)) => (Style::Pqc, name),
+                    Some(None) => (Style::Warn, "no PQC"),
+                    None => (Style::Dim, "-"),
+                };
+                line = line.add(style, format!(" {}", fit(&clip(text, client - 1), client - 1)));
+            }
+            let chose = if key.pqc { Style::Pqc } else { Style::Warn };
+            let (style, action) = match key.action() {
+                Action::Server => (Style::Warn, "server"),
+                Action::Client => (Style::Warn, "client"),
+                Action::Unknown => (Style::Dim, "?"),
+                Action::Ok => (Style::Good, "none"),
+            };
+            line = line
+                .add(chose, format!(" {}", fit(&clip(&key.chosen, CHOICE - 1), CHOICE - 1)))
+                .add(style, format!(" {}", fit(action, ACTION - 1)))
+                .add(Style::Plain, format!(" {:>COUNT$}", compact(target.records)));
+            lines.push(line);
+        }
+        lines.resize_with(rows, Line::default);
+        lines
+    }
+
     fn controls(&self, width: usize, g: &Glyphs) -> Line {
-        let total = format!("{}/{} PQC IDs seen", self.sample.unique, self.sample.catalog_size);
+        let total = format!("{}/{} Unique PQC Seen", self.sample.unique, self.sample.catalog_size);
         let mut status = self.notice.clone().unwrap_or(total);
         // The order on screen, with the rank in which keys give way to a narrow line.
         let keys = [
@@ -896,6 +1044,7 @@ impl Dashboard {
             ("d", "details", 3),
             ("h", "hex", 6),
             ("c", "chart", 5),
+            ("t", if self.targets { "events" } else { "targets" }, 2),
             ("p", if self.paused { "resume" } else { "pause" }, 1),
             ("s", "save", 7),
             ("?", if self.help { "close help" } else { "help" }, 0),
@@ -906,7 +1055,7 @@ impl Dashboard {
             status.clear();
         }
         let mut room = width.saturating_sub(status.len());
-        let mut shown = [false; 8];
+        let mut shown = [false; 9];
         let mut ranked: Vec<usize> = (0..keys.len()).collect();
         ranked.sort_by_key(|&i| keys[i].2);
         for i in ranked {
@@ -944,6 +1093,8 @@ impl Dashboard {
         let split = !self.help && fw >= SPLIT_MIN;
         let most = if self.help {
             Self::help_rows(inner)
+        } else if self.targets {
+            1 + self.sample.targets.len().clamp(1, TARGET_ROWS)
         } else if split {
             self.sample.catalog.len() + 1
         } else {
@@ -991,10 +1142,17 @@ impl Dashboard {
                 for line in self.help_lines(inner, g).into_iter().take(panel) {
                     frame.push(boxed(g, vec![(line, inner)]));
                 }
+            } else if self.targets {
+                rule.title(1, title("UPGRADE TARGETS"));
+                rule.title_before(fw - 5, vec![(Style::Dim, "t closes".into())]);
+                frame.push(rule.line());
+                for line in self.target_lines(panel, inner) {
+                    frame.push(boxed(g, vec![(line, inner)]));
+                }
             } else if split {
                 rule.mark(divider, g.tee.0);
                 rule.title(1, title("RECENT PQC EVENTS"));
-                rule.title(divider + 1, title("PQC IDs SEEN"));
+                rule.title(divider + 1, title("Unique PQC Seen"));
                 frame.push(rule.line());
                 let catalog = self.catalog_lines(panel);
                 for (event, catalog) in self.event_lines(panel, events).into_iter().zip(catalog) {
@@ -1010,7 +1168,7 @@ impl Dashboard {
         }
         if framed {
             let mut rule = Rule::new(g, g.bottom, fw);
-            if split && panel > 0 {
+            if split && panel > 0 && !self.help && !self.targets {
                 rule.mark(divider, g.tee.1);
             }
             frame.push(rule.line());
@@ -1049,7 +1207,7 @@ fn draw(frame: &[Line], width: usize, color: bool) {
 
 pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) {
     let mut view = Dashboard::new(stats);
-    let g = if utf8() { &UTF8 } else { &ASCII };
+    let unicode = utf8();
     let mut size = None;
     let mut deadline = Instant::now();
     while !stopped.load(Ordering::Relaxed) {
@@ -1079,6 +1237,7 @@ pub(super) fn run(stats: &LiveStats, stopped: &AtomicBool, keys: Receiver<Key>) 
                 deadline = Instant::now() + Duration::from_secs_f64(view.refresh);
             }
             let (width, rows) = (current.0.saturating_sub(1), current.1);
+            let g = view.glyphs(unicode);
             let mut frame = view.frame(width, rows, g);
             if snapshot {
                 let mut text = String::new();
@@ -1145,11 +1304,11 @@ mod tests {
         let mut view = filled(true);
         let lines = screen(&view, 80, 24);
         assert!(lines[0].starts_with("┏━ PQSee 0.") && lines[0].ends_with("━┓"), "{}", lines[0]);
-        assert!(lines[0].contains("LIVE test0") && lines[0].contains("PQC records 6/10 · 60.0%"));
+        assert!(lines[0].contains("LIVE test0") && lines[0].contains("PQC records 6/11 · 54.5%"));
         assert!(lines[1].contains("100% │ PQC share of records over time"));
         assert!(lines[2].ends_with("* ┃") && lines[3].contains("  0% │"));
         assert!(lines[4].starts_with("┣━ LAYER ━"), "{}", lines[4]);
-        for title in ["OFFERED", "PQC IN USE", "TOP PQC ALGORITHM"] {
+        for title in ["OFFERED", "PQC IN USE", "TOP ALGORITHM"] {
             assert!(lines[4].contains(title), "{}", lines[4]);
         }
         for (line, start) in lines[5..17].iter().zip([
@@ -1170,22 +1329,23 @@ mod tests {
             assert_eq!(line.chars().count(), 79);
             assert!(line.ends_with(" ┃"), "{line}");
         }
-        assert!(lines[6].contains("1/2 ███░░░  50.0%       1/2 X25519MLKEM768     1"), "{}", lines[6]);
+        assert!(lines[6].contains("1/2 ███░░░  50.0%       1/2 ✓X25519MLKEM768    1"), "{}", lines[6]);
         assert!(lines[5].contains("key exchanges"));
         assert!(lines[15].contains("4,180 IP packets · 0 pkt/s"));
         assert!(lines[16].contains("Ethernet · 4,200 frames · 4.2 MB"));
-        assert!(lines[17].starts_with("┣━ RECENT PQC EVENTS ━") && lines[17].contains("┳━ PQC IDs SEEN ━"));
+        assert!(lines[17].starts_with("┣━ RECENT PQC EVENTS ━") && lines[17].contains("┳━ Unique PQC Seen ━"));
         for (line, (event, catalog)) in lines[18..22].iter().zip([
-            ("Signature    ML-DSA-65", "All KEMs       2 of 111"),
-            ("Signature    MLDSA44", "All sigs.      2 of 196"),
-            ("Signature    ML-DSA-65", "Total          4 of 307"),
-            ("Signature    MLDSA44", "┃                         ┃"),
+            // The newest event comes first.
+            ("Signature    MLDSA44", "All KEMs       2 of 111"),
+            ("Signature    ML-DSA-65", "All sigs.      2 of 196"),
+            ("Signature    MLDSA44", "Total          4 of 307"),
+            ("Signature    ML-DSA-65", "┃                         ┃"),
         ]) {
             assert!(line.contains(event) && line.contains(catalog), "{line}");
         }
         assert!(lines[22].starts_with("┗━") && lines[22].contains('┻') && lines[22].ends_with("━┛"));
         assert!(lines[23].starts_with("↑↓ select  d details") && lines[23].contains("q quit"));
-        assert!(lines[23].ends_with("4/307 PQC IDs seen"), "{}", lines[23]);
+        assert!(lines[23].ends_with("4/307 Unique PQC Seen"), "{}", lines[23]);
         let divider = lines[17].chars().position(|c| c == '┳');
         for line in &lines[18..22] {
             assert_eq!(line.chars().skip(1).position(|c| c == '┃').map(|i| i + 1), divider, "{line}");
@@ -1223,12 +1383,42 @@ mod tests {
             assert_eq!(rows.len(), 3);
             let width = Columns::new((cols - 1).min(MAX_WIDTH) - 4, true).name;
             for (line, count) in rows.iter().zip(["114", "22", "5"]) {
-                assert!(line.contains(&format!("{:<width$} {count:>5}", "X25519MLKEM768")), "{line}");
+                // The mark and the name, then the count at the right edge of its column.
+                let gap = " ".repeat(width + 1 + COUNT - 1 - "X25519MLKEM768".len() - count.len());
+                assert!(line.contains(&format!("✓X25519MLKEM768{gap}{count}")), "{line}");
                 assert_eq!(line.chars().count(), app.chars().count());
             }
             assert!(row(&lines, "TLS key exchange").contains("115/139"));
             assert_eq!(row(&lines, "TLS key exchange").find("1/2"), Some(used + 4));
         }
+    }
+
+    #[test]
+    fn events_stay_newest_first_by_record_time() {
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().setup.tui = true;
+        let at = |seconds: i64| stats.record(Kind::Ssl, &format!(r#"{{"ts":{},"curve":"X25519MLKEM768"}}"#, 1_700_000_000 + seconds));
+        // Records arrive when connections end, not in the order they started.
+        for seconds in [30, 10, 50, 20, 40, 60] {
+            at(seconds);
+        }
+        let times = |stats: &LiveStats| -> Vec<i64> {
+            lock(&stats.counts).pqc_events.iter().map(|e| e.time.unwrap().as_second() - 1_700_000_000).collect()
+        };
+        assert_eq!(times(&stats), [60, 50, 40, 30, 20, 10]);
+        // An older record that arrives late does not displace newer events.
+        at(5);
+        assert_eq!(times(&stats), [60, 50, 40, 30, 20, 10]);
+        // One in between takes its place, and the oldest gives way.
+        at(35);
+        assert_eq!(times(&stats), [60, 50, 40, 35, 30, 20]);
+        let view = Dashboard::new(&stats);
+        let lines = screen(&view, 80, 24);
+        let first = lines.iter().position(|l| l.contains("RECENT PQC EVENTS")).unwrap() + 1;
+        let shown: Vec<&str> = lines[first..first + 4].iter().map(|l| &l[4..12]).collect();
+        let mut sorted = shown.clone();
+        sorted.sort_by(|a, b| b.cmp(a));
+        assert_eq!(shown, sorted, "{}", lines.join("\n"));
     }
 
     #[test]
@@ -1252,9 +1442,10 @@ mod tests {
             ),
         );
         let lines = screen(&Dashboard::new(&stats), 80, 24);
-        let first = lines.iter().position(|l| l.contains("23:07:04")).unwrap();
-        assert!(lines[first].starts_with("┃ 23:07:04 Hybrid KEM   P-384 + ML-KEM-1024"), "{}", lines[first]);
-        assert!(lines[first + 1].starts_with("┃ 23:07:05 Signature    ML-DSA-65"));
+        // The newest event comes first.
+        let first = lines.iter().position(|l| l.contains("23:07:05")).unwrap();
+        assert!(lines[first].starts_with("┃ 23:07:05 Signature    ML-DSA-65"), "{}", lines[first]);
+        assert!(lines[first + 1].starts_with("┃ 23:07:04 Hybrid KEM   P-384 + ML-KEM-1024"), "{}", lines[first + 1]);
         assert!(lines[first].ends_with("┃ All KEMs       1 of 111 ┃"), "{}", lines[first]);
     }
 
@@ -1289,6 +1480,31 @@ mod tests {
     }
 
     #[test]
+    fn records_and_chart_count_the_application_and_transport_layers() {
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().setup.tui = true;
+        let mut view = Dashboard::new(&stats);
+        let server_share = |code| {
+            stats.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: false, algorithm: Named::TlsGroup(code), name: "test", bytes: &[] });
+        };
+        // A QUIC server key share counts on the Transport layer as it passes.
+        server_share(0x11ec);
+        view.refresh_sample(&stats);
+        assert_eq!((view.sample.pqc_records, view.sample.records), (1, 1));
+        assert_eq!(view.history[0], 1.);
+        // A classical TLS record on the Application layer joins the same total.
+        stats.record(Kind::Ssl, r#"{"curve":"x25519"}"#);
+        server_share(29);
+        view.refresh_sample(&stats);
+        assert_eq!((view.sample.pqc_records, view.sample.records), (1, 3));
+        assert!(screen(&view, 80, 24)[0].contains("PQC records 1/3 · 33.3%"));
+        // Client key shares are offers and do not count.
+        stats.wire(Wire { source: Source::TlsKeyShare { quic: true }, client: true, algorithm: Named::TlsGroup(0x11ec), name: "test", bytes: &[] });
+        view.refresh_sample(&stats);
+        assert_eq!((view.sample.pqc_records, view.sample.records), (1, 3));
+    }
+
+    #[test]
     fn chart_and_log_count_usage_and_ignore_offers() {
         let mut stats = stats(true);
         Arc::get_mut(&mut stats).unwrap().setup.tui = true;
@@ -1296,7 +1512,7 @@ mod tests {
         view.refresh_sample(&stats);
         assert!(view.history.is_empty());
         assert!(screen(&view, 80, 24)[2].contains("Waiting for protocol records"));
-        assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("PQC IDs SEEN"));
+        assert!(row(&screen(&view, 80, 24), "RECENT PQC EVENTS").contains("Unique PQC Seen"));
         assert!(screen(&view, 80, 24)[18].contains("Waiting for PQC use"));
         stats.record(Kind::Ssl, r#"{"client_curves":[4588],"curve":"x25519"}"#);
         view.refresh_sample(&stats);
@@ -1353,7 +1569,7 @@ mod tests {
             for rows in [4, 15, 20, 23, 24, 25, 26, 27, 28, 30, 32, 34, 40, 60] {
                 let lines = screen(&view, cols, rows);
                 let text = lines.join("\n");
-                assert!(text.matches("PQC IDs SEEN").count() <= 1 && text.matches("RECENT PQC EVENTS").count() <= 1);
+                assert!(text.matches(" Unique PQC Seen ━").count() <= 1 && text.matches("RECENT PQC EVENTS").count() <= 1);
                 let fw = (cols - 1).min(MAX_WIDTH);
                 let left = (cols - 1 - fw) / 2;
                 for (_, name, _) in LAYERS {
@@ -1362,8 +1578,8 @@ mod tests {
                     assert_eq!(line.chars().count(), left + fw, "{line}");
                 }
                 if cols >= 80 && rows >= 24 {
-                    assert!(text.contains("PQC IDs SEEN") && text.contains("RECENT PQC EVENTS"));
-                    assert!(text.contains("very-long-alg"), "{text}");
+                    assert!(text.contains("Unique PQC Seen") && text.contains("RECENT PQC EVENTS"));
+                    assert!(text.contains("very-long-al"), "{text}");
                 }
             }
         }
@@ -1425,12 +1641,12 @@ mod tests {
         let lines = screen(&view, 80, 24);
         assert!(row(&lines, "┃ Hybrid KEM ").ends_with("1 of  67 ┃"));
         assert!(row(&lines, "┃ Signature ").ends_with("1 of 132 ┃"));
-        assert!(lines[23].ends_with("2/307 PQC IDs seen"));
+        assert!(lines[23].ends_with("2/307 Unique PQC Seen"));
         view.key(Key::Pause);
         group(false, false, 0x0201);
         let frozen = screen(&view, 80, 24);
         assert!(frozen[0].contains("FROZEN") && frozen[23].contains("p resume"));
-        assert!(frozen[23].ends_with("2/307 PQC IDs seen"));
+        assert!(frozen[23].ends_with("2/307 Unique PQC Seen"));
         assert_eq!(Sample::read(&stats).unique, 3);
     }
 
@@ -1453,7 +1669,7 @@ mod tests {
         }
         let view = Dashboard::new(&stats);
         let filled = screen(&view, 80, 24);
-        assert!(row(&filled, "TRANSPORT").contains("0/1 ███░░░  50.0%       1/2 X25519MLKEM768"));
+        assert!(row(&filled, "TRANSPORT").contains("0/1 ███░░░  50.0%       1/2 ✓X25519MLKEM768"));
         assert!(
             view.frame(79, 24, &ASCII)
                 .iter()
@@ -1609,12 +1825,89 @@ mod tests {
     }
 
     #[test]
+    fn upgrade_targets_name_each_server_and_who_should_upgrade() {
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().setup.tui = true;
+        // The client offered ML-KEM; the server chose X25519: upgrade the server.
+        for _ in 0..3 {
+            stats.record(Kind::Ssl, r#"{"curve":"x25519","server_name":"api.example.com","id.resp_h":"192.0.2.10","id.resp_p":443,"client_curves":[4588,29],"client_key_share_groups":[4588,29]}"#);
+        }
+        // The client offered no PQC: upgrade the client.
+        stats.record(Kind::Ssl, r#"{"curve":"secp256r1","server_name":"legacy.example.org","id.resp_p":443,"client_curves":[23,29]}"#);
+        // PQC in use.
+        stats.record(Kind::Ssl, r#"{"curve":"X25519MLKEM768","server_name":"pq.example.net","id.resp_p":443,"client_curves":[4588,29],"pqsee.transport":"quic"}"#);
+        // SSH without a client list: either side.
+        stats.record(Kind::Ssh, r#"{"kex_alg":"curve25519-sha256","id.resp_h":"2001:db8::5","id.resp_p":22}"#);
+        // No server to name: not a target.
+        stats.record(Kind::Ssl, r#"{"curve":"x25519"}"#);
+        let mut view = Dashboard::new(&stats);
+        view.refresh_sample(&stats);
+        let actions: Vec<(String, Action, u64)> =
+            view.sample.targets.iter().map(|t| (t.key.destination.clone(), t.key.action(), t.records)).collect();
+        assert_eq!(actions, [
+            ("api.example.com:443".into(), Action::Server, 3),
+            ("legacy.example.org:443".into(), Action::Client, 1),
+            ("[2001:db8::5]:22".into(), Action::Unknown, 1),
+            ("pq.example.net:443".into(), Action::Ok, 1),
+        ]);
+        assert_eq!(view.sample.targets[0].key.offered, Some(Some("X25519MLKEM768")));
+        assert!(row(&screen(&view, 80, 24), "SSH key exchange").contains("✗curve25519-sha256 1"), "classical name instead of No PQC");
+        assert!(screen(&view, 80, 24).join("\n").contains("t targets"));
+
+        view.key(Key::Targets);
+        let lines = screen(&view, 80, 24);
+        let text = lines.join("\n");
+        assert!(text.contains("UPGRADE TARGETS") && text.contains("t closes") && !text.contains("RECENT PQC EVENTS"), "{text}");
+        assert!(row(&lines, "SERVER ").contains("CLIENT OFFERED") && row(&lines, "SERVER ").contains("UPGRADE"));
+        let api = row(&lines, "api.example.com:443");
+        assert!(api.contains("TLS") && api.contains("X25519MLKEM768") && api.contains("x25519") && api.contains("server") && api.trim_end_matches(['┃', ' ']).ends_with('3'), "{api}");
+        let legacy = row(&lines, "legacy.example~:443");
+        assert!(legacy.contains("no PQC") && legacy.contains("client"), "{legacy}");
+        assert!(lines.iter().all(|line| line.chars().count() == 79), "{text}");
+        for (cols, rows) in [(110, 40), (60, 24), (40, 30)] {
+            let wide = screen(&view, cols, rows);
+            assert!(wide.iter().all(|line| line.chars().count() <= cols - 1), "{}", wide.join("\n"));
+        }
+
+        view.key(Key::Redact);
+        let masked = screen(&view, 80, 24).join("\n");
+        assert!(!masked.contains("example") && !masked.contains("2001:db8") && masked.contains("server-") && masked.contains(":443"), "{masked}");
+        view.key(Key::Targets);
+        view.key(Key::Redact);
+        let events = screen(&view, 110, 30).join("\n");
+        assert!(events.contains("pq.example.net"), "{events}");
+    }
+
+    #[test]
+    fn neon_theme_keeps_the_layout_and_colors_in_new_glyphs() {
+        let mut view = filled(true);
+        assert!(!view.neon);
+        view.key(Key::Theme);
+        assert!(view.neon && view.glyphs(true).vertical == NEON.vertical && view.glyphs(false).vertical == ASCII.vertical);
+        let classic: Vec<String> = view.frame(79, 24, &UTF8).iter().map(|l| l.render(79, false)).collect();
+        let neon: Vec<String> = view.frame(79, 24, &NEON).iter().map(|l| l.render(79, false)).collect();
+        // The same rows and widths, drawn with other characters.
+        for (a, b) in classic.iter().zip(&neon) {
+            assert_eq!(a.chars().count(), b.chars().count(), "{a}\n{b}");
+        }
+        let text = neon.join("\n");
+        assert!(neon[0].starts_with("╭─ PQSee") && neon[0].ends_with("─╮"), "{}", neon[0]);
+        assert!(neon[22].starts_with("╰") && neon[22].contains('┴') && neon[22].ends_with("╯"), "{}", neon[22]);
+        assert!(text.contains("▰") && text.contains("▱") && text.contains('•') && !text.contains('┃'), "{text}");
+        // The same colors as the classic theme.
+        let colored = |g: &Glyphs| view.frame(79, 24, g)[6].render(79, true);
+        assert_eq!(colored(&NEON).matches("\x1b[").count(), colored(&UTF8).matches("\x1b[").count());
+        view.key(Key::Theme);
+        assert!(!view.neon);
+    }
+
+    #[test]
     fn help_replaces_the_panels_with_every_key() {
         let mut view = filled(true);
         view.key(Key::Help);
         for (cols, ascii) in [(80, false), (80, true), (50, false)] {
             let g = if ascii { &ASCII } else { &UTF8 };
-            let lines: Vec<String> = view.frame(cols - 1, 30, g).iter().map(|l| l.render(cols - 1, false)).collect();
+            let lines: Vec<String> = view.frame(cols - 1, 32, g).iter().map(|l| l.render(cols - 1, false)).collect();
             let text = lines.join("\n");
             assert!(text.contains("KEYS") && text.contains("? closes") && !text.contains("RECENT PQC EVENTS"));
             for (_, action) in Dashboard::help_entries(g) {

@@ -14,8 +14,10 @@
 //! The view shows counts, algorithm names and the hex of the bytes that
 //! identify an algorithm: a TLS group and key length, an SSH algorithm
 //! name-list, a certificate signature-algorithm OID, the eight header
-//! bytes of an RRSIG. Never an address, a host name, key material, a
-//! certificate key, a signature, or any other payload.
+//! bytes of an RRSIG. Never key material, a certificate key, a signature,
+//! or any other payload. Only the interactive dashboard names the servers
+//! of key exchanges, so that it can say which ones to upgrade; the `r` key
+//! masks them on screen and in snapshots.
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{IsTerminal, Write};
@@ -34,11 +36,57 @@ mod components;
 mod dashboard;
 
 const MAX_EVENTS: usize = 6; // Maximum number of visible PQC events.
+/// Distinct (destination, offer, choice) rows of the upgrade targets; the least recent gives way.
+const MAX_TARGETS: usize = 1000;
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct PqcEvent {
     time: Option<jiff::Timestamp>,
     name: &'static str,
+    /// The server of the record: its name, or its address and port.
+    destination: Option<String>,
+}
+
+/// Who should upgrade so that a key exchange uses PQC.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+enum Action {
+    /// The client offered PQC and the server chose a classical key exchange.
+    Server,
+    /// The client offered no PQC key exchange.
+    Client,
+    /// The record carries no client offer, so either side may be the cause.
+    Unknown,
+    /// The key exchange uses PQC.
+    Ok,
+}
+
+/// The key exchanges with one server, for one client offer and one server choice.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct TargetKey {
+    protocol: &'static str,
+    destination: String,
+    /// None without a client list, otherwise the PQC key exchange offered, if any.
+    offered: Option<Option<&'static str>>,
+    chosen: String,
+    pqc: bool,
+}
+
+impl TargetKey {
+    fn action(&self) -> Action {
+        match (self.pqc, self.offered) {
+            (true, _) => Action::Ok,
+            (false, Some(Some(_))) => Action::Server,
+            (false, Some(None)) => Action::Client,
+            (false, None) => Action::Unknown,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Target {
+    key: TargetKey,
+    records: u64,
+    last: u64,
 }
 
 /// One line of a layer.
@@ -327,6 +375,14 @@ struct Glyphs {
     /// The cursor of the interactive table and the names of the arrow keys.
     pointer: char,
     arrows: (&'static str, &'static str),
+    /// Marks for an algorithm in use: post-quantum, classical, and unlisted.
+    marks: (char, char, char),
+    /// The chart: the latest point, a rise, a fall, a level step, a steep
+    /// step, and the grid dots.
+    plot: [char; 6],
+    /// A step trace instead of slopes: the corners that leave a level and
+    /// enter the next, for a rise (╯╭) and for a fall (╮╰).
+    corners: Option<[char; 4]>,
 }
 
 const UTF8: Glyphs = Glyphs {
@@ -343,6 +399,30 @@ const UTF8: Glyphs = Glyphs {
     tee: ('┳', '┻'),
     pointer: '▸',
     arrows: ("↑↓", "←→"),
+    marks: ('✓', '✗', '?'),
+    plot: ['*', '/', '\\', '-', '|', '.'],
+    corners: None,
+};
+
+/// The NEON theme of the interactive dashboard: rounded frames, segmented
+/// bars and a step trace, in the classic colors.
+const NEON: Glyphs = Glyphs {
+    horizontal: '─',
+    vertical: '│',
+    top: ('╭', '╮'),
+    middle: ('├', '┤'),
+    bottom: ('╰', '╯'),
+    full: '▰',
+    empty: '▱',
+    edge: '┊',
+    rule: "─",
+    dot: " · ",
+    tee: ('┬', '┴'),
+    pointer: '❯',
+    arrows: ("↑↓", "←→"),
+    marks: ('✓', '✗', '?'),
+    plot: ['•', '─', '─', '─', '│', '·'],
+    corners: Some(['╯', '╭', '╮', '╰']),
 };
 
 const ASCII: Glyphs = Glyphs {
@@ -359,6 +439,9 @@ const ASCII: Glyphs = Glyphs {
     tee: ('+', '+'),
     pointer: '>',
     arrows: ("j k", "[ ]"),
+    marks: ('+', '-', '?'),
+    plot: ['*', '/', '\\', '-', '|', '.'],
+    corners: None,
 };
 
 /// The printed view and interactive dashboard share the same 39-column stack.
@@ -426,6 +509,9 @@ struct Counts {
     wire: VecDeque<Event>,
     // One event for each catalog match in use. Names refer to the built-in catalog.
     pqc_events: VecDeque<PqcEvent>,
+    /// Key exchanges by server: (records, sequence number of the latest).
+    targets: HashMap<TargetKey, (u64, u64)>,
+    sequence: u64,
     /// Packets, bytes and time at the last update, for the rates.
     rate_from: Option<(u64, u64, f64)>,
     packet_rate: f64,
@@ -433,6 +519,55 @@ struct Counts {
 }
 
 impl Counts {
+    /// The PQC records and all records of the Application and Transport
+    /// layers: the log records, plus the QUIC server key shares, which the
+    /// Transport row counts as soon as they pass.
+    fn record_totals(&self) -> (u64, u64) {
+        let (_, application) = self.tally.pqc_totals();
+        let (quic_pqc, quic_all) = self.quic[0];
+        (application + quic_pqc, self.records + quic_all)
+    }
+
+    /// Keeps the newest events by record time, newest first. A record comes
+    /// when its connection ends, so a long connection can arrive after newer
+    /// ones; it goes to its place in time. Among events of the same second,
+    /// and for an event without a time, the later arrival comes first.
+    fn event(&mut self, event: PqcEvent) {
+        let at = match event.time {
+            None => 0,
+            Some(time) => self.pqc_events.iter().position(|e| e.time.is_some_and(|other| other <= time)).unwrap_or(self.pqc_events.len()),
+        };
+        self.pqc_events.insert(at, event);
+        self.pqc_events.truncate(MAX_EVENTS);
+    }
+
+    /// Counts one key exchange with a server. A full table drops its least recent row.
+    fn target(&mut self, key: TargetKey) {
+        self.sequence += 1;
+        let sequence = self.sequence;
+        if !self.targets.contains_key(&key) && self.targets.len() >= MAX_TARGETS {
+            let oldest = self.targets.iter().min_by_key(|&(_, &(_, last))| last).map(|(key, _)| key.clone());
+            if let Some(oldest) = oldest {
+                self.targets.remove(&oldest);
+            }
+        }
+        let entry = self.targets.entry(key).or_default();
+        entry.0 += 1;
+        entry.1 = sequence;
+    }
+
+    /// The upgrade targets, servers to upgrade first, then the most frequent.
+    fn targets(&self, most: usize) -> Vec<Target> {
+        let mut targets: Vec<Target> =
+            self.targets.iter().map(|(key, &(records, last))| Target { key: key.clone(), records, last }).collect();
+        targets.sort_by(|a, b| {
+            (a.key.action(), std::cmp::Reverse(a.records), std::cmp::Reverse(a.last))
+                .cmp(&(b.key.action(), std::cmp::Reverse(b.records), std::cmp::Reverse(b.last)))
+        });
+        targets.truncate(most);
+        targets
+    }
+
     /// Counts one more record of an algorithm in use.
     fn name(&mut self, slot: Slot, name: String, tag: Tag) {
         let room = self.names.len() < MAX_NAMES;
@@ -828,16 +963,41 @@ impl LiveStats {
         let mut counts = lock(&self.counts);
         counts.records += 1;
         let found = counts.tally.record(proto, line.as_bytes());
+        // The server: its TLS name, else its address and port.
+        let destination = || {
+            let port = number("id.resp_p");
+            let host = text("server_name").or_else(|| text("id.resp_h"))?;
+            let host = if host.contains(':') { format!("[{host}]") } else { host };
+            Some(port.map_or(host.clone(), |port| format!("{host}:{port}")))
+        };
         if self.setup.tui && !found.is_empty() {
             // Use the original log time even when a replay is accelerated.
             let time = row.get("ts").and_then(|v| v.as_f64()).and_then(|ts| jiff::Timestamp::from_second(ts.floor() as i64).ok());
+            let destination = destination();
             for (i, &(_, name)) in found.iter().enumerate() {
                 // A certificate can use the same algorithm for its key and signature.
                 if !found[..i].iter().any(|&(_, previous)| previous == name) {
-                    counts.pqc_events.push_front(PqcEvent { time, name });
-                    counts.pqc_events.truncate(MAX_EVENTS);
+                    counts.event(PqcEvent { time, name, destination: destination.clone() });
                 }
             }
+        }
+        // The key exchange with this server, for the upgrade targets.
+        let exchange = match kind {
+            Kind::Ssl => text("curve").map(|chosen| {
+                let quic = text("pqsee.transport").as_deref() == Some("quic");
+                (if quic { "QUIC" } else { "TLS" }, chosen, Measure::TlsGroup)
+            }),
+            Kind::Ssh => text("kex_alg").map(|chosen| ("SSH", chosen, Measure::SshKex)),
+            _ => None,
+        };
+        if self.setup.tui
+            && let Some((protocol, chosen, measure)) = exchange
+            && let Some(destination) = destination()
+        {
+            let pqc = found.iter().find(|(m, _)| *m == measure).map(|(_, name)| *name);
+            let offered = counts.tally.last_kex_offer();
+            let key = TargetKey { protocol, destination, offered, chosen: pqc.map_or(chosen, str::to_string), pqc: pqc.is_some() };
+            counts.target(key);
         }
         // The name of the algorithm in use: the catalog's for a post-quantum one, else the record's.
         let mut seen: Vec<(Slot, String, Tag)> = Vec::new();
@@ -1074,11 +1234,12 @@ impl LiveStats {
         let mut lines = Vec::new();
         let left = Line::of(Style::Bold, format!("PQSee {} live", env!("CARGO_PKG_VERSION")))
             .add(Style::Plain, format!("{}{} {}", glyphs.dot, if self.setup.replay.is_some() { "replay of" } else { "post-quantum cryptography on" }, self.setup.interface))
-            .add(Style::Dim, format!("{0}{1}{0}{2}", glyphs.dot, plural(packets, "packet"), plural(counts.records, "record")));
+            .add(Style::Dim, format!("{0}{1}{0}{2}", glyphs.dot, plural(packets, "packet"), plural(counts.record_totals().1, "record")));
         let right = format!("{} {}", clock(now as u64), if self.setup.replay.is_some() { "capture time" } else { "elapsed" });
         let gap = width.saturating_sub(left.len() + right.chars().count()).max(1);
         lines.push(left.add(Style::Plain, " ".repeat(gap)).add(Style::Bold, right));
-        let (unique, accumulated) = counts.tally.pqc_totals();
+        let unique = counts.tally.pqc_totals().0;
+        let accumulated = counts.record_totals().0;
         lines.push(
             Line::of(Style::Dim, format!("Started {}{}", self.local_start, glyphs.dot))
                 .add(Style::Bold, grouped(accumulated))
@@ -1349,7 +1510,7 @@ mod tests {
         fill(&stats);
         let text = stats.text(110);
         let find = |start: &str| text.iter().find(|line| line.contains(start)).unwrap_or_else(|| panic!("{start}: {text:#?}")).clone();
-        assert!(text[0].starts_with("PQSee ") && text[0].contains("on test0 · 4,200 packets · 10 records") && text[0].ends_with("00:00:00 elapsed"));
+        assert!(text[0].starts_with("PQSee ") && text[0].contains("on test0 · 4,200 packets · 11 records") && text[0].ends_with("00:00:00 elapsed"));
         assert!(text[2].starts_with("Client offers") && text[2].ends_with("Server Accepted Algo"), "{}", text[2]);
         let titles: Vec<&String> = text.iter().filter(|line| line.trim_start().starts_with(['┏', '┣'])).collect();
         let names = ["4 APPLICATION", "3 TRANSPORT", "2 INTERNET", "1 LINK"];

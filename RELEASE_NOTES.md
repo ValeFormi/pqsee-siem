@@ -1,3 +1,42 @@
+# PQSee 0.3.6
+
+## What to upgrade
+
+The interactive dashboard now names the servers behind each key exchange, so it shows what needs to change, not only how much PQC is in use.
+
+- Press `t` for **UPGRADE TARGETS**. Each row lists a server and port, the protocol (TLS, QUIC or SSH), the key exchange the client offered, the one the server chose, and who should upgrade: the server, the client, or neither. Servers that turned down an offered PQC group come first. Press `r` to mask server names before sharing a screenshot.
+- **RECENT PQC EVENTS** shows the server of each event and lists the newest first by record time, even when records arrive out of order.
+- **TOP ALGORITHM** marks PQC with ✓ and classical algorithms with ✗, and names the classical algorithm when a row has no PQC.
+- The panel that counts catalog identifiers is now called **Unique PQC Seen**.
+- Press `v`, or set `PQSEE_THEME=neon`, for the NEON theme: the same layout and colors with rounded frames, segmented bars and a step trace.
+
+## Fixes
+
+- **PQC records** and the chart of the PQC share of records now count both the application layer and the transport layer (QUIC server key shares). Before, they counted the application layer only.
+- An oversized QUIC handshake message stays rejected when it arrives over several CRYPTO frames, so PQSee no longer forwards its remaining bytes.
+
+## Commands and documentation
+
+- The live one-liners and installers capture for 60 seconds by default instead of 30.
+- `scripts/live.sh` builds PQSee and opens the dashboard on live traffic, with optional background TLS, QUIC and SSH connections.
+- New dashboard recording in the README and Getting Started, in the NEON theme with upgrade targets.
+
+[Dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.6/src/getting-started/README.md#interactive-dashboard) · [PQSee 0.3.6 on crates.io](https://crates.io/crates/pqsee/0.3.6)
+
+## Download PQSee 0.3.6
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-0.3.6-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-0.3.6-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-0.3.6-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-0.3.6-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-0.3.6-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.6/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-0.3.6-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.6/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.6/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.5
 
 ## Documentation and badges

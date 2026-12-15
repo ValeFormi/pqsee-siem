@@ -307,6 +307,9 @@ pub struct Tally<'a> {
     recent: Vec<(Measure, usize)>,
     // None if the current record has no client offer, otherwise whether any offered algorithm is PQC.
     client_offer: Option<bool>,
+    // None if the current record has no client key exchange list, otherwise
+    // the first post-quantum key exchange the client offered, preferring a key share.
+    kex_offer: Option<Option<usize>>,
 }
 
 impl<'a> Tally<'a> {
@@ -365,6 +368,10 @@ impl<'a> Tally<'a> {
         if client_offer {
             self.client_offer.get_or_insert(false);
         }
+        let kex_offer = self.track && matches!(measure, Measure::TlsGroupOffer | Measure::TlsKeyShare | Measure::SshKexClientOffer);
+        if kex_offer {
+            self.kex_offer.get_or_insert(None);
+        }
         ids.sort_unstable();
         ids.dedup();
         if ids.is_empty() {
@@ -381,6 +388,9 @@ impl<'a> Tally<'a> {
             pqc |= post_quantum;
             if self.track && post_quantum && measure.spec().role == Role::InUse {
                 self.recent.push((measure, id));
+            }
+            if kex_offer && post_quantum && (measure == Measure::TlsKeyShare || self.kex_offer == Some(None)) {
+                self.kex_offer = Some(Some(id));
             }
             groups.push((Grouping::Origin, entry.origin.as_str(), post_quantum));
             groups.push((Grouping::Status, entry.status.as_str(), post_quantum));
@@ -823,6 +833,7 @@ pub struct LiveTally {
     client_offers: (u64, u64),
     pqc_by_kind: BTreeMap<&'static str, CatalogCounts>,
     pqc_records: u64,
+    kex_offer: Option<Option<&'static str>>,
 }
 
 impl Default for LiveTally {
@@ -842,6 +853,7 @@ impl Default for LiveTally {
             client_offers: (0, 0),
             pqc_by_kind,
             pqc_records: 0,
+            kex_offer: None,
         }
     }
 }
@@ -857,12 +869,19 @@ impl LiveTally {
             self.client_offers.0 += u64::from(pqc);
             self.client_offers.1 += 1;
         }
+        let catalog = self.catalog;
+        self.kex_offer = self.tally.kex_offer.take().map(|id| id.map(|id| catalog.get(id).name.as_str()));
         if !self.tally.recent.is_empty() {
             self.pqc_records += 1;
             self.pqc_ids.extend(self.tally.recent.iter().map(|&(_, id)| id));
         }
-        let catalog = self.catalog;
         self.tally.recent.drain(..).map(|(measure, id)| (measure, catalog.get(id).name.as_str())).collect()
+    }
+
+    /// The client key exchange offer of the last record: None without a
+    /// client list, otherwise the post-quantum key exchange it offered, if any.
+    pub(crate) fn last_kex_offer(&self) -> Option<Option<&'static str>> {
+        self.kex_offer
     }
 
     /// Records offering PQC and all records with a client offer, including TLS over QUIC.

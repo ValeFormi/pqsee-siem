@@ -9,8 +9,8 @@ rem   install            download pqsee.exe and verify its SHA-256 checksum (def
 rem   sample             install, then analyze the bundled synthetic Zeek logs
 rem   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
 rem   live ...           install, then open the live dashboard on the default
-rem                      interface for 30 seconds (needs Administrator)
-rem   community ...      print live updates for 30 seconds, then review a report
+rem                      interface for 60 seconds (needs Administrator)
+rem   community ...      print live updates for 60 seconds, then review a report
 rem
 rem Extra ARGS go to pqsee, for example "live --duration 120".
 setlocal EnableExtensions DisableDelayedExpansion
@@ -30,7 +30,7 @@ set args=%args% %1
 goto collect
 :collected
 
-set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.5"
+set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.6"
 set "asset=pqsee-Windows-x86_64.exe"
 set "stage=.pqsee-%RANDOM%%RANDOM%"
 mkdir "%stage%" || exit /b 1
@@ -45,7 +45,7 @@ move /y "%stage%\%asset%" pqsee.exe >nul || goto fail
 goto %mode%
 
 :install
-echo Installed pqsee.exe. Next: .\pqsee.exe analyze PATH --summary, or as Administrator .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30
+echo Installed pqsee.exe. Next: .\pqsee.exe analyze PATH --summary, or as Administrator .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 60
 goto done
 
 :sample
@@ -66,12 +66,12 @@ if errorlevel 1 (
     goto fail
 )
 rem The default options, minus any the caller passes: pqsee rejects a
-rem repeated option, and --packets replaces the 30-second limit.
+rem repeated option, and --packets replaces the 60-second limit.
 set "options="
 for %%f in (--live --extended --system-info) do call :default %%f
 if /i "%mode%"=="live" call :default --tui
 if /i "%mode%"=="community" call :default --community-pqc-adoption
-echo(%args% | findstr.exe /i /c:"--duration" /c:"--packets" >nul || set "options=%options% --duration 30"
+echo(%args% | findstr.exe /i /c:"--duration" /c:"--packets" >nul || set "options=%options% --duration 60"
 .\pqsee.exe analyze -i auto%options%%args%
 goto finish
 

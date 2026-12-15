@@ -9,7 +9,7 @@
 #   analyze PATH [OUT]   analyze Zeek logs or a capture at PATH
 #   replay [PCAP]        replay a capture in the live dashboard, no root
 #                        needed (default: data/pqc-pcaps/real/real-handshakes.pcap)
-#   live                 live dashboard on the default interface for 30 s (sudo)
+#   live                 live dashboard on the default interface for 60 s (sudo)
 #   test                 cargo test and clippy
 #   verify [VERUS]       Verus proofs (default: $VERUS or ~/.local/verus)
 #
@@ -85,7 +85,7 @@ main() {
             ;;
         live)
             build
-            with_defaults "--live --tui --extended --system-info" 30 ${1+"$@"}
+            with_defaults "--live --tui --extended --system-info" 60 ${1+"$@"}
             if [[ $(id -u) -eq 0 ]]; then
                 "$bin" analyze -i auto "$out" ${options[@]+"${options[@]}"} ${1+"$@"}
             else

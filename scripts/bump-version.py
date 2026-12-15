@@ -44,8 +44,8 @@ def command(mode, shell, version):
         "install": "",
         "sample": " sample",
         "analyze": r" analyze C:\zeek-logs" if windows else " analyze /path/to/zeek-logs",
-        "live": " live --duration 30",
-        "community": " community --duration 30",
+        "live": " live --duration 60",
+        "community": " community --duration 60",
     }
     if mode == "replay":
         curl, exe = ("curl.exe", r".\pqsee.exe") if windows else ("curl", "./pqsee")

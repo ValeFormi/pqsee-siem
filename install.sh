@@ -8,8 +8,8 @@
 #   sample             install, then analyze the bundled synthetic Zeek logs
 #   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
 #   live ...           install, then open the live dashboard on the default
-#                      interface for 30 seconds (needs sudo)
-#   community ...      print live updates for 30 seconds, then review a report
+#                      interface for 60 seconds (needs sudo)
+#   community ...      print live updates for 60 seconds, then review a report
 #
 # Extra ARGS go to pqsee, for example `live --duration 120`.
 # Everything runs inside main, so a partial download runs nothing.
@@ -85,7 +85,7 @@ capture() {
 }
 
 # The default options of a live mode, minus any the caller passes: pqsee
-# rejects a repeated option, and --packets replaces the 30-second limit.
+# rejects a repeated option, and --packets replaces the 60-second limit.
 # Usage: live_options "FLAG ..." [CALLER ARGS...]
 live_options() {
     local wanted=$1 given flag
@@ -100,7 +100,7 @@ live_options() {
     done
     case "$given" in
         *" --duration"* | *" --packets"*) ;;
-        *) options+=(--duration 30) ;;
+        *) options+=(--duration 60) ;;
     esac
 }
 
@@ -113,7 +113,7 @@ main() {
         -h | --help | help) usage ;;
         *) usage ;;
     esac
-    base=https://github.com/ncsa/pqsee/releases/download/v0.3.5
+    base=https://github.com/ncsa/pqsee/releases/download/v0.3.6
     stamp=$(date +%s)
     stage=$(mktemp -d ./.pqsee.XXXXXXXX)
     trap 'rm -rf "$stage"' EXIT
@@ -122,7 +122,7 @@ main() {
 
     case "$mode" in
         install)
-            echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 30"
+            echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 60"
             ;;
         sample)
             download pqsee-sample.zip

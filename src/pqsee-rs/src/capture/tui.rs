@@ -43,6 +43,12 @@ pub enum Key {
     ScrollUp,
     /// Down arrow or j: select the next measure.
     ScrollDown,
+    /// t: show the upgrade targets in place of the recent events.
+    Targets,
+    /// r: mask or show the server names and addresses.
+    Redact,
+    /// v: switch between the classic and the NEON theme.
+    Theme,
 }
 
 /// Decodes one key at the head of `bytes`, returning it and the bytes it
@@ -65,6 +71,9 @@ pub fn parse_key(bytes: &[u8]) -> (Option<Key>, usize) {
         Some(b'-') | Some(b'_') => (Some(Key::Slower), 1),
         Some(b'?') => (Some(Key::Help), 1),
         Some(b's') | Some(b'S') => (Some(Key::Snapshot), 1),
+        Some(b't') | Some(b'T') => (Some(Key::Targets), 1),
+        Some(b'r') | Some(b'R') => (Some(Key::Redact), 1),
+        Some(b'v') | Some(b'V') => (Some(Key::Theme), 1),
         Some(b'k') => (Some(Key::ScrollUp), 1),
         Some(b'j') => (Some(Key::ScrollDown), 1),
         Some(b'\x1b') => match bytes.get(1) {
@@ -245,6 +254,9 @@ mod tests {
         assert_eq!(parse_key(b"\x1b[6~"), (Some(Key::PageDown), 4));
         assert_eq!(parse_key(b"c"), (Some(Key::ToggleChart), 1));
         assert_eq!(parse_key(b"p"), (Some(Key::Pause), 1));
+        assert_eq!(parse_key(b"t"), (Some(Key::Targets), 1));
+        assert_eq!(parse_key(b"r"), (Some(Key::Redact), 1));
+        assert_eq!(parse_key(b"v"), (Some(Key::Theme), 1));
         assert_eq!(parse_key(b"+"), (Some(Key::Faster), 1));
         assert_eq!(parse_key(b"_"), (Some(Key::Slower), 1));
         assert_eq!(parse_key(b"\x1b[A"), (Some(Key::ScrollUp), 3));
