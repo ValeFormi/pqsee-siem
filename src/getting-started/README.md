@@ -1,13 +1,16 @@
 # Getting started with PQSee
 
-**Before you start:** work in an empty folder where you can save files. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), checks it against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and then runs it. If this version is already in the folder, the command reuses it, so you can start with any step. You do not need Rust, Python or Zeek.
+PQSee measures how much of your network traffic uses post-quantum cryptography (PQC). It reads a live interface, a packet capture or Zeek logs, and reports the algorithms it finds in TLS, SSH, QUIC, X.509 and DNSSEC. It looks at how connections are set up, not at the data they carry.
 
+1. [Install PQSee and run the sample](#1-install-pqsee-and-run-the-sample)
+2. [Capture live traffic](#2-live-capture)
+3. [Analyze captures or Zeek logs](#3-analyze-captures-or-zeek-logs)
 
-## 1. Read raw Zeek logs
+## 1. Install PQSee and run the sample
 
-Start in an empty, writable folder. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) and the [sample Zeek JSON logs](../../data/sample), checks both downloads against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and prints an adoption report. No Rust, Python or Zeek installation is required.
+Run this in an empty folder. It downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and analyzes a small set of sample logs. You do not need administrator rights, Rust, Python or Zeek.
 
-**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl`, `shasum` and `unzip`)
+**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `unzip`)
 
 <!-- pqsee:sample -->
 ```sh
@@ -21,7 +24,7 @@ curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/in
 cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd sample"
 ```
 
-**Expected summary**
+You should see:
 
 ```text
 PQC adoption, 2025-01-01 (UTC):
@@ -34,38 +37,13 @@ PQC adoption, 2025-01-01 (UTC):
 Counts include only records that name an algorithm; certificates count once per day.
 ```
 
-The sample shows post-quantum key exchange in **2 of 3 TLS connections** and **2 of 4 SSH sessions**.
+- `X25519MLKEM768` is a hybrid key exchange: classical X25519 combined with post-quantum ML-KEM.
+- `2.16.840.1.101.3.4.3.17` is the identifier for ML-DSA-44, a post-quantum signature.
+- TLS 1.3 encrypts certificates, so on real traffic the X.509 rows mostly reflect TLS 1.2 and earlier.
 
-To analyze your own logs, replace `/path/to/zeek-logs` or `C:\zeek-logs` with the folder containing your JSON `ssl.log`, `ssh.log` or `x509.log` files. PQSee saves the CSV tables in `pqsee-results`, then `pqsee-results-2` and so on. To choose a different output folder, put its name after the input path.
+Each run also saves CSV files in `pqsee-results`, then `pqsee-results-2`, and so on.
 
-<!-- pqsee:analyze -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh analyze /path/to/zeek-logs
-```
-
-<!-- pqsee:analyze -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd analyze C:\zeek-logs"
-```
-
-<details>
-<summary><strong>Alternative: the Python demo</strong></summary>
-
-The [Python script](../pqsee_zeek_demo.py) prints the same summary from the PQSee 0.3.9 source archive. It needs Python 3 and no extra packages. Add a new output folder as the last argument to save six CSV tables.
-
-**macOS, Linux and WSL 2** (you need `curl` and `unzip`)
-
-```sh
-curl -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-source.zip && unzip -qo pqsee.zip -d pqsee-src && python3 pqsee-src/pqsee/src/pqsee_zeek_demo.py pqsee-src/pqsee/data/sample
-```
-
-**Windows CMD or PowerShell** (with [Python](https://www.python.org/downloads/windows/) or [uv](https://docs.astral.sh/uv/) installed; replace `python` with `uv run` for uv)
-
-```cmd
-cmd /c "curl.exe -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-source.zip && tar.exe -xf pqsee.zip && python pqsee\src\pqsee_zeek_demo.py pqsee\data\sample"
-```
-
-</details>
+**The steps below use the program you just installed.** On Windows, type `.\pqsee.exe` in place of `./pqsee` or `sudo ./pqsee`.
 
 ## 2. Live capture
 
