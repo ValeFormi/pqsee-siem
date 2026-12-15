@@ -165,7 +165,9 @@ impl CryptoSink {
 
     /// The `CryptoSinkUnit` grammar.
     fn deliver(&mut self, mut data: &[u8], out: &mut Vec<u8>) -> Result<(), ()> {
-        if self.finished {
+        // A large flow can keep sending fragments after a violation. Never
+        // forward body bytes if the record header was rejected.
+        if self.finished || self.length > MAX_CRYPTO_DATA_SIZE {
             return Err(());
         }
         while self.header.len() < 4 {
@@ -495,6 +497,26 @@ mod tests {
     fn crypto_sink_rejects_oversized_messages() {
         let mut sink = CryptoSink::default();
         assert_eq!(written(&mut sink, 0, &[1, 0, 0x41, 0x01]).0, Err(()));
+    }
+
+    #[test]
+    fn oversized_handshake_stays_rejected_across_writes() {
+        let mut sink = CryptoSink::default();
+        // 16,637 body bytes plus the header exceed the limit by one.
+        assert_eq!(written(&mut sink, 0, &[1, 0, 0x40, 0xfd]), (Err(()), vec![]));
+        assert_eq!(written(&mut sink, 4, &[0x41]), (Err(()), vec![]));
+        assert_eq!(written(&mut sink, 5, &[0x42]), (Err(()), vec![]));
+        assert_eq!(sink.forwarded, 0);
+    }
+
+    #[test]
+    fn maximum_handshake_still_forwards_across_writes() {
+        let mut sink = CryptoSink::default();
+        assert_eq!(written(&mut sink, 0, &[1, 0, 0x40, 0xfc]),
+            (Ok(()), vec![0x16, 3, 3, 0x41, 0, 1, 0, 0x40, 0xfc]));
+        let body = vec![0xab; MAX_CRYPTO_DATA_SIZE as usize - 4];
+        assert_eq!(written(&mut sink, 4, &body), (Ok(()), body));
+        assert!(sink.finished);
     }
 
     #[test]
