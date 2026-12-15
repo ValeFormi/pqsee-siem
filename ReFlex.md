@@ -1,4 +1,7 @@
-# Formal verification in PQSee
+# Why Formal Verification in PQSee?
+
+PQSee processes untrusted network traffic; therefore, it is critical to make it
+resilient, e.g., DoS-resistant, to malicious packets.
 
 [Verus](https://github.com/verus-lang/verus) checks the Rust functions PQSee
 uses to decode bytes. [ReFlex](https://github.com/reflex-prover/reflex) uses
