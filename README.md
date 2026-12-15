@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="#live-pqc-capture">Demo</a> ·
-  <a href="src/getting-started/README.md">Quick start</a> ·
+  <a href="src/getting-started/README.md">Getting Started</a> ·
   <a href="CATALOG.md">PQC Catalog</a> ·
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
