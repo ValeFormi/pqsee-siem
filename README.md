@@ -136,7 +136,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 ```
 
 <details>
-<summary>WSL notes</summary>
+<summary>Tips for Live Capture</summary>
 
 Open a new HTTPS connection during the capture. For a two-minute capture, change `--duration 60` to `--duration 120`. Press `?` in the dashboard for its keys and `q` to finish early. Without a terminal, PQSee prints the live view as lines instead. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution, because WSL 2 only sees traffic on its own interface.
 
