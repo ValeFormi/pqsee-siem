@@ -1,6 +1,6 @@
 <h1 align="center">
   <img src="assets/logo.png" width="56" height="56" alt="" align="absmiddle">
-  PQSee<br>
+  <span id="pqsee">PQSee</span><br>
   Measure PQC adoption on your network
 </h1>
 
@@ -16,7 +16,7 @@
 <p align="center">
   <a href="#live-pqc-capture">Demo</a> ·
   <a href="src/getting-started/README.md">Quick start</a> ·
-  <a href="CATALOG.md">Catalog</a> ·
+  <a href="CATALOG.md">PQC Catalog</a> ·
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
@@ -46,7 +46,7 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 ## What PQSee Looks For
-PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia. In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
+PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia.
 
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
@@ -55,9 +55,16 @@ PQSee checks the log fields below against its [catalog of 307 PQC identifiers](C
 | SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
 | DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
 
+<details>
+<summary><strong>Sovereign PQC</strong></summary>
+
+In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
+
+</details>
+
 ## Getting started
 
-Start in an empty, writable folder. Each one-liner downloads [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5) and verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.5/SHA256SUMS). You can run any step on its own. In each pair, the first command is for macOS, Linux and WSL 2, and the second is for Windows.
+Start in an empty, writable folder. Each one-liner downloads [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5) and verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.5/SHA256SUMS). You can compile PQSee from source as well.
 
 <details>
 <summary><strong>1. Installing PQSee</strong></summary>
