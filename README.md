@@ -9,7 +9,7 @@
   <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/v/pqsee.svg?logo=rust&amp;logoColor=white&amp;label=crates.io&amp;color=orange&amp;cacheSeconds=300" alt="PQSee version on crates.io"></a>
   <a href="https://github.com/ncsa/pqsee/actions/workflows/release.yml"><img src="https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg?branch=main" alt="Release builds"></a>
   <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/d/pqsee?logo=rust&amp;logoColor=white&amp;label=downloads&amp;cacheSeconds=3600" alt="crates.io downloads"></a>
-  <a href="src/pqsee-rs/VERUS.md"><img src="https://img.shields.io/badge/formal%20verification-Verus-blue" alt="Formal verification with Verus"></a>
+  <a href="ReFlex.md"><img src="https://img.shields.io/badge/formal%20verification-ReFlex-blue" alt="Formal verification with ReFlex"></a>
   <a href="https://pcao3.web.engr.illinois.edu/files/ieee-qce-camera.pdf"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202024-00629B" alt="IEEE QCE 2024 paper (PDF)"></a>
 </p>
 
@@ -29,7 +29,7 @@ Organizations can use it to build a cryptographic inventory, set a baseline befo
 
 <p align="center">
   <img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC.">
-    <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"> Webminar Registration: Dec 17th, 12:00 CT</a>
+    <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"> Webinar Registration: Dec 17th, 12:00 CT</a>
 </p>
 
 

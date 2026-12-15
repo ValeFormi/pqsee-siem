@@ -13,12 +13,17 @@ The interactive dashboard now names the servers behind each key exchange, so it 
 ## Fixes
 
 - **PQC records** and the chart of the PQC share of records now count both the application layer and the transport layer (QUIC server key shares). Before, they counted the application layer only.
-- An oversized QUIC handshake message stays rejected when it arrives over several CRYPTO frames, so PQSee no longer forwards its remaining bytes.
+- An oversized QUIC handshake message now stays rejected when it arrives in several CRYPTO frames. [ReFlex](https://github.com/ncsa/pqsee/blob/v0.3.6/ReFlex.md) found the bug while checking a port of PQSee's stream handling with Verus. After rejecting a 16,641-byte handshake, one byte over the limit, the QUIC reader could forward a later fragment without a TLS record header. It now checks the stored length on every delivery.
+
+## Formal verification
+
+- [ReFlex.md](https://github.com/ncsa/pqsee/blob/v0.3.6/ReFlex.md) summarizes the formal checks. Verus verifies 46 functions in 12 parser modules. ReFlex verifies 81 proof obligations for the TCP, TLS and QUIC stream handling of a separate port, which matched the corrected Rust code on 3,059 input sequences. The README and crate badges now link to it.
 
 ## Commands and documentation
 
 - The live one-liners and installers capture for 60 seconds by default instead of 30.
-- `scripts/live.sh` builds PQSee and opens the dashboard on live traffic, with optional background TLS, QUIC and SSH connections.
+- `scripts/live.sh` builds PQSee and opens the dashboard on live traffic, with optional background TLS, QUIC and SSH connections. Under `sudo`, it builds as the invoking user.
+- The crate now builds without compiler or Clippy warnings.
 - New dashboard recording in the README and Getting Started, in the NEON theme with upgrade targets.
 
 [Dashboard guide](https://github.com/ncsa/pqsee/blob/v0.3.6/src/getting-started/README.md#interactive-dashboard) · [PQSee 0.3.6 on crates.io](https://crates.io/crates/pqsee/0.3.6)

@@ -90,11 +90,11 @@ policy (empty-name dropping, the 100-name cap), DNS name rendering and
 record grouping, and X.509 field extraction over the verified element
 steps. Two buffering loops remain caller glue: the SSH delivery loop,
 whose per-packet steps (`declared_total`, `layout`) are verified but whose
-version-exchange state machine is not, and the QUIC crypto-stream
-reassembler in `udp.rs`, whose out-of-order segment map is beyond what
-Verus can state today; its header accumulation uses the verified
-`declared_size`. The SSLv2 record header that `tls.rs` accepts is likewise
-caller-side, as before.
+version-exchange state machine is not, and the QUIC CRYPTO reassembler in
+`udp.rs`, whose header accumulation uses the verified `declared_size`.
+The [ReFlex stream proofs](../../ReFlex.md) cover a separate port of the
+QUIC reassembler, TCP delivery and TLS handshake buffering. The SSLv2
+record header that `tls.rs` accepts remains outside these checks.
 
 ## Comparison with Zeek's PQC handling
 
@@ -163,16 +163,13 @@ iterations), or L (research-grade).
    plus the LF-after-CR skip) as a pure step, and the KEXDH/GEX message
    body steps per RFC 4253 §7. The `deliver_inner` loop itself stays
    caller glue because it interleaves logging events. M.
-8. **TCP segment acceptance** (`tcp.rs` `Endpoint::accept`): a single
-   segment's overlap trim against the delivered watermark as a pure step
-   over sequence intervals. The endpoint state (outstanding segments,
-   timers) stays unverified. L.
-9. **QUIC crypto-stream reassembly** (`udp.rs` `CryptoSink`): the header
-   accumulation and length gate can be extracted as a step, but the
-   pending-segment map over `BTreeMap` cannot be stated in Verus today.
-   A research spike would model pending data as a sorted spec sequence of
-   non-overlapping ranges and check the merge logic against it. L, high
-   risk — attempt only after Waves A and C.
+8. **TCP segment acceptance** (`tcp.rs` `Endpoint::accept`). The ReFlex
+   port proves contiguous delivery and permanent loss. A next step is to
+   verify overlap trimming directly in the production parser.
+9. **QUIC CRYPTO reassembly** (`udp.rs` `CryptoSink`). The ReFlex port
+   models pending blocks as disjoint ranges and proves that earlier bytes
+   win overlaps. Bringing those proofs into the production code remains
+   open.
 
 ### Wave C — X.509 and DNS semantics
 
