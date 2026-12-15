@@ -29,11 +29,20 @@ It helps network operators and security teams answer four questions:
 - **Migration:** How is PQC adoption changing over time?
 
 Use PQSee to build a network-based cryptographic inventory, establish a migration baseline and track progress toward post-quantum readiness.
+PQSee supports three ways to analyze network traffic.
+
+| Input | Best suited for |
+|---|---|
+| **Existing Zeek logs** | Organizations with network security monitoring infrastructure that want to measure historical and ongoing adoption. |
+| **Packet captures (PCAPs)** | Network engineers analyzing previously collected traffic or testing specific applications. |
+| **Live capture** | Users who want to observe cryptographic negotiations in real time on a selected network interface. |
+
+No existing Zeek deployment is required to get started.
 
 - **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#2-live-capture) separates client offers from the algorithms peers use.
 - **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
 
-Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
+ [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
 
 <p align="center">
   <img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC.">
