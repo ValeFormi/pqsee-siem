@@ -135,7 +135,7 @@ This step does not need administrator rights.
 The logs must be in JSON format. If PQSee rejects them, [change Zeek’s log format](DETAILS.md#error-messages).
 
 To name the results folder, add it after the input path. See [what each CSV file contains](DETAILS.md#7-output-files) and [published rates to compare with](DETAILS.md#9-published-baselines-for-comparison).
-### Share a community PQC adoption report (optional)
+## Share a community PQC adoption report (optional)
 
 You can contribute a short measurement to help show how PQC use is growing. This command captures 60 seconds of traffic, saves two CSV files on your computer, and then asks whether you want to share them. **Nothing is submitted automatically.**
 
@@ -148,28 +148,19 @@ Neither file contains IP addresses or raw packets.
 
 **Note:** PQSee looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address even if you don't share the report.
 
-**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
+On Windows, use a terminal opened **as Administrator**.
 
-<!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh community --duration 60
+sudo ./pqsee analyze -i auto --live --extended --system-info --duration 60 --community-pqc-adoption
 ```
 
-**Windows CMD or PowerShell** (open it **as Administrator**)
+Start a new connection while it runs. When it finishes:
 
-<!-- pqsee:community -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd community --duration 60"
-```
+1. Review both files in your terminal. Share only measurements you have permission to publish.
+2. Press **Enter** to keep them private, **y** to open a prefilled GitHub issue, or **p** to print the link. **The link contains both files**, so opening it sends them to GitHub.
+3. On GitHub, select **Create issue**. Your GitHub name and both files become public.
 
-Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
-
-Review the CSV in your terminal. The report includes [recognized algorithm names and counts](../../community-pqc-adoption/README.md#algorithm-details). **The link contains the CSV and location.** Opening it sends that information to GitHub and may save it in browser history.
-
-1. Type **y** to open a prefilled GitHub issue, **p** to print the link over SSH, or press **Enter** to keep the report local. To share through Box or email instead, add `--share-box URL` or `--share-email ADDRESS` to the command, as [the community guide](../../community-pqc-adoption/README.md#share-by-box-or-email) shows.
-2. Review the form and select **Create issue**. Your GitHub identity and the report will be public. Share only measurements you have permission to publish.
-
-GitHub Actions validates both files, saves them once and closes the issue. You can also [submit a saved CSV or use a pull request](../../community-pqc-adoption/README.md#submit-a-saved-csv).
+You can also [share by Box or email](../../community-pqc-adoption/README.md#share-by-box-or-email) or [submit saved files later](../../community-pqc-adoption/README.md#submit-a-saved-csv).
 
 ## Build from Source
 
