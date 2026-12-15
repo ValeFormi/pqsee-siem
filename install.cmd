@@ -2,7 +2,7 @@
 rem PQSee installer for Windows x64. Works from Command Prompt and PowerShell.
 rem Run it in a writable folder:
 rem
-rem   cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd [MODE] [ARGS...]"
+rem   .\install.cmd [MODE] [ARGS...]
 rem
 rem MODE
 rem   install            download pqsee.exe and verify its SHA-256 checksum (default)
@@ -30,13 +30,13 @@ set args=%args% %1
 goto collect
 :collected
 
-set "base=https://github.com/ncsa/pqsee/releases/latest/download"
+set "base=https://github.com/ncsa/pqsee/releases/download/v0.3.5"
 set "asset=pqsee-Windows-x86_64.exe"
 set "stage=.pqsee-%RANDOM%%RANDOM%"
 mkdir "%stage%" || exit /b 1
 curl.exe -fsSL "%base%/SHA256SUMS?refresh=%RANDOM%" -o "%stage%\SHA256SUMS" || goto fail
 
-rem Keep pqsee.exe when it is already the latest release, otherwise replace it.
+rem Keep pqsee.exe when it matches this release, otherwise replace it.
 if exist pqsee.exe (call :matches pqsee.exe %asset% && goto installed)
 call :download %asset% || goto fail
 move /y "%stage%\%asset%" pqsee.exe >nul || goto fail

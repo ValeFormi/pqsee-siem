@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PQSee installer for macOS, Linux and WSL 2. Run it in a writable folder:
 #
-#   curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- [MODE] [ARGS...]
+#   bash install.sh [MODE] [ARGS...]
 #
 # MODE
 #   install            download ./pqsee and verify its SHA-256 checksum (default)
@@ -41,7 +41,7 @@ checksum() {
     echo "${line%% *}"
 }
 
-# Keep ./pqsee when it is already the latest release, otherwise replace it.
+# Keep ./pqsee when it matches this release, otherwise replace it.
 ensure_binary() {
     local os arch asset
     os=$(uname -s)
@@ -113,7 +113,7 @@ main() {
         -h | --help | help) usage ;;
         *) usage ;;
     esac
-    base=https://github.com/ncsa/pqsee/releases/latest/download
+    base=https://github.com/ncsa/pqsee/releases/download/v0.3.5
     stamp=$(date +%s)
     stage=$(mktemp -d ./.pqsee.XXXXXXXX)
     trap 'rm -rf "$stage"' EXIT

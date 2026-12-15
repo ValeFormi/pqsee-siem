@@ -2,21 +2,23 @@
 
 ## 1. Read raw Zeek logs
 
-Start in an empty, writable folder. One command downloads the [latest release](https://github.com/ncsa/pqsee/releases/latest), checks the binary against the release's SHA-256 checksums, and analyzes the [sample Zeek JSON logs](../../data/sample). No Rust, Python or Zeek installation is required.
+Start in an empty, writable folder. The command for your platform downloads [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5) and the [sample Zeek JSON logs](../../data/sample), checks both downloads against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.5/SHA256SUMS), and prints an adoption report. No Rust, Python or Zeek installation is required.
 
-**macOS, Linux and WSL 2**
+**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl`, `shasum` and `unzip`)
 
+<!-- pqsee:sample -->
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- sample
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); zip=pqsee-0.3.5-sample.zip; curl --fail-early -fsSLO "$base/$bin" -O "$base/$zip" -O "$base/SHA256SUMS" && grep -F "  $bin" SHA256SUMS | shasum -a 256 -c - && grep -F "  $zip" SHA256SUMS | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && unzip -qo "$zip" && ./pqsee analyze sample --summary
 ```
 
-**Windows CMD or PowerShell**
+**Windows CMD or PowerShell** (x64)
 
+<!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd sample"
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && curl.exe -fsSLo sample.zip https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-sample.zip && certutil.exe -hashfile sample.zip SHA256 | findstr.exe /i 9c59024022ec84fbd47e1ded01d683a2d877fbacf7d760f45b2e7e37a67b1be5 >nul && tar.exe -xf sample.zip && .\pqsee.exe analyze sample --summary"
 ```
 
-**Expected output**
+**Expected summary**
 
 ```text
 PQC adoption, 2025-01-01 (UTC):
@@ -31,54 +33,58 @@ Counts include only records that name an algorithm; certificates count once per 
 
 The sample shows post-quantum key exchange in **2 of 3 TLS connections** and **2 of 4 SSH sessions**.
 
-To analyze your own logs, replace `sample` with `analyze` and the folder containing your JSON `ssl.log`, `ssh.log` or `x509.log` files. PQSee prints the summary and saves the CSV tables in `pqsee-results`. Add a new folder name after the path to save them elsewhere.
+To analyze your own logs, replace `/path/to/zeek-logs` or `C:\zeek-logs` with the folder containing your JSON `ssl.log`, `ssh.log` or `x509.log` files. PQSee saves the CSV tables in `pqsee-results`, then `pqsee-results-2` and so on. To choose a different output folder, put its name after the input path.
 
+<!-- pqsee:analyze -->
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- analyze /path/to/zeek-logs
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); curl -fsSLO "$base/$bin" && curl -fsSL "$base/SHA256SUMS" | grep -F "  $bin" | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && ./pqsee analyze /path/to/zeek-logs --summary
 ```
 
+<!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze C:\zeek-logs --summary"
 ```
 
 <details>
 <summary><strong>Alternative: the Python demo</strong></summary>
 
-The [Python script](../pqsee_zeek_demo.py) prints the same summary from the source release. It needs Python 3 and no extra packages. Add a new output folder as the last argument to save six CSV tables.
+The [Python script](../pqsee_zeek_demo.py) prints the same summary from the PQSee 0.3.5 source archive. It needs Python 3 and no extra packages. Add a new output folder as the last argument to save six CSV tables.
 
 **macOS, Linux and WSL 2** (you need `curl` and `unzip`)
 
 ```sh
-curl -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip && unzip -q pqsee.zip && python3 pqsee/src/pqsee_zeek_demo.py pqsee/data/sample
+curl -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-source.zip && unzip -qo pqsee.zip -d pqsee-src && python3 pqsee-src/pqsee/src/pqsee_zeek_demo.py pqsee-src/pqsee/data/sample
 ```
 
 **Windows CMD or PowerShell** (with [Python](https://www.python.org/downloads/windows/) or [uv](https://docs.astral.sh/uv/) installed; replace `python` with `uv run` for uv)
 
 ```cmd
-cmd /c "curl.exe -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/latest/download/pqsee-source.zip && tar.exe -xf pqsee.zip && python pqsee\src\pqsee_zeek_demo.py pqsee\data\sample"
+cmd /c "curl.exe -fsSLo pqsee.zip https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-source.zip && tar.exe -xf pqsee.zip && python pqsee\src\pqsee_zeek_demo.py pqsee\data\sample"
 ```
 
 </details>
 
 ## 2. Live capture
 
-Start in an empty, writable folder. The installer downloads the [latest release](https://github.com/ncsa/pqsee/releases/latest), checks the binary against the release's SHA-256 checksums and opens the [interactive dashboard](#interactive-dashboard) on the default interface for 30 seconds. If the folder already holds the latest verified binary, it is kept.
+In an empty, writable folder, run the command for your platform. It downloads and verifies [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5), then opens the [interactive dashboard](#interactive-dashboard) on the default interface for 30 seconds.
 
-**macOS, Linux and WSL 2** (the installer asks for your `sudo` password; in WSL 2, use a terminal inside your Linux distribution)
+**macOS, Linux and WSL 2** (use your Linux terminal in WSL 2)
 
+<!-- pqsee:live -->
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- live
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); curl -fsSLO "$base/$bin" && curl -fsSL "$base/SHA256SUMS" | grep -F "  $bin" | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 30
 ```
 
 **Windows CMD or PowerShell** (open it **as Administrator**)
 
+<!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd live"
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30"
 ```
 
-Options after `live` go to PQSee and replace the defaults, for example `live --duration 120` or `live --packets 5000`. To skip the installer, run `sudo ./pqsee analyze -i auto --live --tui --extended --duration 30`, or the same with `.\pqsee.exe` on Windows.
+For two minutes, change `--duration 30` to `--duration 120`. For a packet limit, replace it with `--packets 5000`. If you already have the binary, run `sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 30` or, as Administrator, `.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30`.
 
-Open a new HTTPS site during the capture. PQSee selects the default network interface, updates the display every second, and saves the final CSV files in `pqsee-results`.
+Open a new HTTPS connection while the dashboard is running. For example, run `curl -I https://github.com` in a second terminal (`curl.exe -I https://github.com` on Windows). Wait for the handshake to appear before pressing `q` to finish early. PQSee updates the display every second and saves the CSV files in `pqsee-results`.
 
 ![PQSee 0.3.3 showing TLS and QUIC algorithm details and header bytes during a loopback capture](demo/live-en0.svg)
 
@@ -88,19 +94,23 @@ Open a new HTTPS site during the capture. PQSee selects the default network inte
 
 Try the dashboard without capture privileges. This command installs PQSee and replays [real PQC handshakes](../../data/pqc-pcaps/real) recorded in a packet capture.
 
-**macOS, Linux and WSL 2**
+**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
 
+<!-- pqsee:replay -->
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/main/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); curl -fsSLO "$base/$bin" && curl -fsSL "$base/SHA256SUMS" | grep -F "  $bin" | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && curl -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.5/data/pqc-pcaps/real/real-handshakes.pcap && ./pqsee analyze real-handshakes.pcap --live --tui --extended --refresh 0.5
 ```
 
-**Windows CMD or PowerShell**
+**Windows CMD or PowerShell** (x64)
 
+<!-- pqsee:replay -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/main/data/pqc-pcaps/real/real-handshakes.pcap && pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && curl.exe -fsSLO https://raw.githubusercontent.com/ncsa/pqsee/v0.3.5/data/pqc-pcaps/real/real-handshakes.pcap && .\pqsee.exe analyze real-handshakes.pcap --live --tui --extended --refresh 0.5"
 ```
 
-To replay your own recording, run `./pqsee analyze capture.pcap --live --tui --extended`, or `.\pqsee.exe` on Windows. The `live` command in [Live capture](#2-live-capture) opens the same dashboard on your network interface. Press `q` to finish.
+The full replay processes 2,294 packets. With `--extended`, the final summary shows PQC key exchange in 21 of 70 TLS connections and 4 of 7 SSH sessions.
+
+To replay your own recording, run `./pqsee analyze capture.pcap --live --tui --extended` or `.\pqsee.exe analyze capture.pcap --live --tui --extended` on Windows. The command in [Live capture](#2-live-capture) opens the same dashboard on your network interface. Press `q` to finish.
 
 The dashboard reads from top to bottom in one 80×24 frame.
 
@@ -186,22 +196,24 @@ For the full view with the footer, use a terminal at least 110 columns wide and 
 
 ### Share a community PQC adoption report (optional)
 
-With [PQSee 0.2.6](https://github.com/ncsa/pqsee/releases/tag/v0.2.6), `--community-pqc-adoption` saves a 28-column CSV with PQC and classical algorithm counts. You can share a report with a GitHub account. No fork or Git installation is required.
+`--community-pqc-adoption` saves a 28-column CSV with PQC and classical algorithm counts. You can share a report with a GitHub account. No fork or Git installation is required.
 
-Start in an empty, writable folder. The `community` mode of the installer verifies the [latest PQSee binary](https://github.com/ncsa/pqsee/releases/latest) and captures 30 seconds on the default interface with the printed live view, so the consent prompt that follows stays readable. No Rust, Cargo or Python installation is required.
+Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5), then captures 30 seconds on the default interface. The printed live view keeps the consent prompt readable.
 
-After capture, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate TLS, SSH and X.509 counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
+If the capture contains TLS, SSH or X.509 records, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
 
-**macOS, Linux and WSL 2**
+**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
 
+<!-- pqsee:community -->
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- community
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); curl -fsSLO "$base/$bin" && curl -fsSL "$base/SHA256SUMS" | grep -F "  $bin" | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
 ```
 
 **Windows CMD or PowerShell** (open it **as Administrator**)
 
+<!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd community"
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption"
 ```
 
 Open a new HTTPS connection during the capture. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution. WSL 2 only sees traffic on its own interface.
@@ -215,12 +227,12 @@ GitHub Actions validates the CSV, saves it once and closes the issue. You can al
 
 ## Build from Source
 
-Use this option to build the [latest release](https://github.com/ncsa/pqsee/releases/latest) from [crates.io](https://crates.io/crates/pqsee) with Rust 2024. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
+Build [PQSee 0.3.5 from crates.io](https://crates.io/crates/pqsee/0.3.5) with Rust 2024. See [build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) if you need a C compiler.
 
 **macOS, Linux and WSL 2** (installs Rust with rustup if needed)
 
 ```sh
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env" && cargo install --locked pqsee && pqsee --version
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y && . "$HOME/.cargo/env" && cargo install --locked --version 0.3.5 pqsee && pqsee --version
 ```
 
 **Windows CMD or PowerShell** (accept the Visual Studio C++ build tools if prompted)
@@ -232,7 +244,7 @@ winget.exe install --id Rustlang.Rustup -e
 Reopen Command Prompt or PowerShell so `cargo` is available, then run:
 
 ```cmd
-cmd /c "cargo install --locked pqsee && pqsee --version"
+cmd /c "cargo install --locked --version 0.3.5 pqsee && pqsee --version"
 ```
 
 To build a checkout of the repository instead, run `cargo install --locked --path src/pqsee-rs` from its root.
@@ -240,8 +252,9 @@ To build a checkout of the repository instead, run `cargo install --locked --pat
 ## Troubleshooting and details
 
 - **Missing `winget` on Windows?** Install [App Installer](https://apps.microsoft.com/detail/9nblggh4nns1) from the Microsoft Store.
-- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip`. On Windows, use the built-in `curl.exe` and `tar.exe` commands.
+- **Missing tools?** On Ubuntu or Debian, run `sudo apt install curl unzip libdigest-sha-perl`. On Windows, use the built-in `curl.exe`, `certutil.exe` and `tar.exe` commands.
 - **Build failed?** PQSee uses the Rust 2024 edition. Check the [compiler and build prerequisites](DETAILS.md#install-pqsee-on-linux-macos-or-windows) for your system.
+- **No report after capture?** If PQSee prints `Found no SSH, TLS, X.509 or DNSSEC records`, it has no records to summarize. Start the capture again and open a new HTTPS connection on the selected interface, or [replay the sample capture](#interactive-dashboard).
 - **Wrong interface or no default route?** Check the `Listening on` line. `-i auto` picks the default IPv4 route, falling back to IPv6. A VPN can change that choice. Replace `-i auto` with `-i "Wi-Fi"`, `-i en0`, or `-i eth0` to select an interface yourself. List interfaces with `netsh interface show interface` on Windows, `ifconfig -l` on macOS, or `ip -br link` on Linux and WSL 2.
 - **No handshakes in WSL 2?** PQSee captures traffic on the selected [WSL network interface](https://learn.microsoft.com/en-us/windows/wsl/networking). It does not see all traffic across the Windows host. While capture is running, open a second terminal in the same WSL distribution and run `curl -I https://example.com` to generate an HTTPS handshake. To capture traffic from a Windows browser, run PQSee in Command Prompt or PowerShell as Administrator.
 - **Windows capture fails?** Use PQSee 0.2.2 or later. Check `pktmon status` for an existing session. PQSee uses [Windows Packet Monitor and ETW](DETAILS.md#windows) without an extra driver.

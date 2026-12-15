@@ -11,8 +11,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  docs:
     if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/release-docs.yml
+
+  build:
+    needs: docs
     name: Test and build ${{ matrix.platform }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
@@ -108,13 +112,12 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           echo "VERSION=$version" >> "$GITHUB_ENV"
           (cd data && zip -X ../assets/pqsee-"$version"-sample.zip sample/*.log)
-          # Stable names let releases/latest/download work across versions.
+          # The installers look up these names under their pinned release tag.
           for platform in Windows-x86_64.exe Darwin-arm64 Darwin-x86_64 Linux-aarch64 Linux-x86_64 sample.zip; do
             test -s "assets/pqsee-$version-$platform"
             cp "assets/pqsee-$version-$platform" "assets/pqsee-$platform"
           done
           git archive --format=zip --prefix=pqsee/ -o assets/pqsee-source.zip "$GITHUB_SHA"
-          # The one-line installers fetch these from releases/latest/download.
           # .gitattributes keeps CRLF in install.cmd, which cmd.exe labels need.
           cp install.sh install.cmd assets/
           grep -q $'\r$' assets/install.cmd
@@ -146,5 +149,7 @@ jobs:
             echo "::error::A draft or release already exists for v$VERSION. Review it before retrying."
             exit 1
           fi
+          # Leave the README artwork in the source archive.
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" \
-            --title "PQSee $VERSION" --notes-file notes.md assets/*
+            --title "PQSee $VERSION" --notes-file notes.md \
+            assets/pqsee-* assets/install.sh assets/install.cmd assets/SHA256SUMS

@@ -14,21 +14,23 @@
 Use [Cargo](https://rustup.rs) to install the CLI from crates.io.
 
 ```sh
-cargo install pqsee --locked
+cargo install --locked --version 0.3.5 pqsee
 pqsee --version
 pqsee --help
 ```
 
 To analyze a local packet capture, run `pqsee analyze capture.pcap capture-results`.
 
-Without Rust, one command downloads the release binary for your system, checks it against the release's SHA-256 checksums and runs it. Add `sample`, `analyze PATH` or `live` after the command.
+Without Rust, use the command for your platform in an empty, writable folder. It downloads [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5), verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.5/SHA256SUMS) and opens the live dashboard for 30 seconds.
 
+<!-- pqsee:live -->
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/latest/download/install.sh | bash -s -- live
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); curl -fsSLO "$base/$bin" && curl -fsSL "$base/SHA256SUMS" | grep -F "  $bin" | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 30
 ```
 
+<!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/latest/download/install.cmd && install.cmd live"
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30"
 ```
 
 The Windows command works in Command Prompt and PowerShell. Live capture needs `sudo` or an Administrator window.
@@ -50,7 +52,7 @@ Review the CSV and press Enter to keep it local. Choosing `y` opens a prefilled 
 `pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. The crate uses the Rust 2024 edition. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
 
 ```sh
-git clone https://github.com/ncsa/pqsee
+git clone --branch v0.3.5 https://github.com/ncsa/pqsee
 cd pqsee/src/pqsee-rs
 cargo build --release
 export PATH="$PWD/target/release:$PATH"

@@ -1,5 +1,7 @@
 # PQSee PQC catalog
 
+The [**sovereign PQC** tables](#sovereign-pqc-signatures) list key exchange and signature algorithms by country and program. In the [sample analysis](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), `pqsee analyze --extended` identifies SMAUG-T and HAETAE by their TLS code points. For an unlisted identifier, a matching key or signature size suggests a candidate but cannot confirm the algorithm.
+
 <!-- Generated from the PQSee identifier catalog. Do not edit by hand. -->
 
 The PQSee catalog names 336 identifiers of 40 algorithm families: TLS groups, signature schemes and cipher suites, X.509 object identifiers, SSH key exchange and host key names, and DNSSEC algorithm numbers. Of these, 29 identifiers of 4 families (GOST, SM2, SM3, SM4) are classical algorithms of national programs, which `pqsee` reports apart from PQC. `pqsee` matches what it reads from packets and logs against this catalog. The catalog is the file [`pqc-identifiers.csv`](src/pqsee-rs/data/pqc-identifiers.csv), with one row for each identifier and a link to the document that assigns it.
