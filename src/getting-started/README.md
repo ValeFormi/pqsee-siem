@@ -231,19 +231,16 @@ For the full view with the footer, use a terminal at least 110 columns wide and 
 
 ### Share a community PQC adoption report (optional)
 
-You can contribute a short measurement to help show how PQC use is growing. This command captures 60 seconds of traffic, saves two CSV files on your computer, and then asks whether you want to share them. Nothing is submitted automatically.
+You can contribute a short measurement to help show how PQC use is growing. This command captures 60 seconds of traffic, saves two CSV files on your computer, and then asks whether you want to share them. **Nothing is submitted automatically.**
 
 **What the files contain**
 
 - **The report:** algorithm names and counts, your approximate city, region and country, your network number (ASN), operating system version, link speed and capture length.
-- **The metadata file:** your processor and kernel, the capture date, packet and record counts, and an optional note.
+- **The [metadata file](../../community-pqc-adoption/README.md#the-metadata-file):** your processor and kernel, the capture date, packet and record counts, and an optional note.
 
 Neither file contains IP addresses or raw packets.
-`--community-pqc-adoption` saves a 31-column CSV with PQC and classical algorithm counts, and a metadata CSV about the machine and the traffic. You can share them with a GitHub account, through a Box upload link or by email. No fork or Git installation is required.
 
-Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), then captures 60 seconds on the default interface. This command uses the printed live view. Leave out `--tui` so you can answer the sharing prompt after capture.
-
-If the capture contains TLS, SSH or X.509 records, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, country and autonomous system number (ASN). IPinfo sees your public IP. PQSee saves the location, ASN, OS family and version, link speed, duration and aggregate counts locally. The [metadata file](../../community-pqc-adoption/README.md#the-metadata-file) adds the kernel, CPU, capture day, packet and record counts, extended shares and an optional note. Neither file holds IP addresses or raw packets. **Nothing is submitted automatically.**
+**Before you run it:** to find your approximate location, PQSee contacts an outside service, [IPinfo](https://ipinfo.io/), which sees your public IP address. This happens before you decide whether to share.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
 
