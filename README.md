@@ -56,14 +56,14 @@ Try PQSee on sample data first. It takes one command, and you do not need admini
 
 <!-- pqsee:sample -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh sample
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh sample
 ```
 
 **Windows CMD or PowerShell**
 
 <!-- pqsee:sample -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd sample"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd sample"
 ```
 
 **Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
@@ -71,54 +71,54 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 <details>
 <summary><strong>All commands</strong></summary>
 
-Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+Each command downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
 
 **Install only**
 
 <!-- pqsee:install -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh
 ```
 
 <!-- pqsee:install -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd"
 ```
 
 **Analyze a packet capture or Zeek logs** (JSON format)
 
 <!-- pqsee:analyze -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh analyze /path/to/zeek-logs
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh analyze /path/to/zeek-logs
 ```
 
 <!-- pqsee:analyze -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd analyze C:\zeek-logs"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd analyze C:\zeek-logs"
 ```
 
 **Capture live traffic** (needs administrator rights)
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh live --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd live --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd live --duration 300"
 ```
 
 **Create a [community report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional)** (needs administrator rights, and looks up your approximate location through [IPinfo](https://ipinfo.io/))
 
 <!-- pqsee:community -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh community --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh community --duration 300
 ```
 
 <!-- pqsee:community -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd community --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd community --duration 300"
 ```
 
 </details>

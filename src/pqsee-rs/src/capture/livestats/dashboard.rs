@@ -7,7 +7,7 @@
 //! frame, and one line of keys sits below it. Refreshes sample the live
 //! counters. Key presses and resizes only redraw them.
 use super::*;
-use crate::extended::CatalogCounts;
+use crate::extended::{CatalogCounts, SovereignPqc};
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 use tui::Key;
@@ -223,6 +223,8 @@ struct Sample {
     catalog: BTreeMap<&'static str, CatalogCounts>,
     catalog_size: usize,
     unique: usize,
+    /// Sovereign PQC entries in use of all, and those in use.
+    sovereign: (CatalogCounts, Vec<SovereignPqc>),
 }
 
 impl Sample {
@@ -262,6 +264,7 @@ impl Sample {
             catalog: counts.tally.pqc_distribution(),
             catalog_size: counts.tally.pqc_catalog_entries(),
             unique,
+            sovereign: counts.tally.pqc_sovereign(),
         }
     }
 }
@@ -276,6 +279,8 @@ struct Dashboard {
     paused: bool,
     help: bool,
     detail: bool,
+    /// The detail lists the sovereign PQC in use instead of the row's algorithms.
+    sovereign: bool,
     hex: bool,
     layer: Option<u8>,
     measure: usize,
@@ -302,11 +307,18 @@ enum Theme {
 }
 
 impl Theme {
-    /// The theme that `PQSEE_THEME` names, or classic.
+    /// The theme that `PQSEE_THEME` names. Without one, NEON on a terminal
+    /// that can draw it and classic elsewhere.
     fn from_env() -> Theme {
-        match std::env::var("PQSEE_THEME").unwrap_or_default().to_ascii_lowercase().as_str() {
+        Theme::pick(|name| std::env::var(name).ok().filter(|value| !value.is_empty()), utf8())
+    }
+
+    fn pick(var: impl Fn(&str) -> Option<String>, unicode: bool) -> Theme {
+        match var("PQSEE_THEME").unwrap_or_default().to_ascii_lowercase().as_str() {
             "neon" => Theme::Neon,
             "matrix" => Theme::Matrix,
+            "classic" | "default" => Theme::Classic,
+            _ if unicode && neon_terminal(&var) => Theme::Neon,
             _ => Theme::Classic,
         }
     }
@@ -328,6 +340,20 @@ impl Theme {
     }
 }
 
+/// True when the terminal is a modern emulator whose fonts likely have the
+/// rounded corners and segmented bars of NEON, and not the Linux console or
+/// an old terminal type.
+fn neon_terminal(var: &impl Fn(&str) -> Option<String>) -> bool {
+    let term = var("TERM").unwrap_or_default().to_ascii_lowercase();
+    if matches!(term.as_str(), "linux" | "dumb" | "ansi") || term.starts_with("vt") || term.starts_with("cons") {
+        return false;
+    }
+    var("WT_SESSION").is_some()
+        || var("TERM_PROGRAM").is_some()
+        || var("COLORTERM").is_some_and(|value| matches!(value.to_ascii_lowercase().as_str(), "truecolor" | "24bit"))
+        || ["256color", "direct", "kitty", "alacritty", "ghostty", "wezterm", "foot"].iter().any(|name| term.contains(name))
+}
+
 impl Dashboard {
     fn new(stats: &LiveStats) -> Self {
         Self {
@@ -340,6 +366,7 @@ impl Dashboard {
             paused: false,
             help: false,
             detail: false,
+            sovereign: false,
             hex: false,
             layer: None,
             measure: 0,
@@ -404,6 +431,7 @@ impl Dashboard {
             Key::Layers => {
                 self.layer = None;
                 self.detail = false;
+                self.sovereign = false;
                 self.hex = false;
                 self.help = false;
                 self.measure = 0;
@@ -415,6 +443,7 @@ impl Dashboard {
                     self.select(APPLICATION);
                     return;
                 };
+                self.sovereign = false;
                 let count = self.measures(APPLICATION).count().max(1);
                 let inside = layer == APPLICATION;
                 if key == Key::ScrollDown {
@@ -435,15 +464,28 @@ impl Dashboard {
                 }
                 self.offset = 0;
             }
+            // d opens the row's algorithms, then the sovereign PQC in use, if any, then closes.
             Key::ToggleDetail => {
                 self.layer = Some(current);
-                self.detail = !self.detail;
+                if !self.detail {
+                    self.detail = true;
+                    self.sovereign = false;
+                } else if !self.sovereign && self.sample.sovereign.0.used > 0 {
+                    self.sovereign = true;
+                } else {
+                    self.detail = false;
+                    self.sovereign = false;
+                }
                 self.offset = 0;
             }
             Key::PageUp | Key::PageDown => {
                 self.layer = Some(current);
                 self.detail = true;
-                let count = self.selected().map_or(0, |m| m.names.len());
+                let count = if self.sovereign {
+                    self.sample.sovereign.1.len()
+                } else {
+                    self.selected().map_or(0, |m| m.names.len())
+                };
                 self.offset = if key == Key::PageUp {
                     self.offset.saturating_sub(1)
                 } else {
@@ -477,6 +519,14 @@ impl Dashboard {
             ("LIVE", Style::Good)
         };
         let percent = share(s.pqc_records, s.records);
+        // Sovereign PQC in use: a bold orange marker that every layout keeps.
+        let sovereign = s.sovereign.0.used;
+        let marker = |level: usize| -> Option<(Style, String)> {
+            (sovereign > 0).then(|| {
+                let label = if level >= 2 { "SOVEREIGN PQC" } else { "SOV" };
+                (Style::Alert, format!("{label} {sovereign}"))
+            })
+        };
         for level in (0..=3).rev() {
             let number = if level == 3 { grouped } else { compact };
             let mut left: Runs = Vec::new();
@@ -495,6 +545,10 @@ impl Dashboard {
                 left.push((Style::Dim, g.dot.into()));
                 left.push((Style::Bold, clock(s.elapsed)));
             }
+            if let Some(marker) = marker(level) {
+                left.push((Style::Dim, g.dot.into()));
+                left.push(marker);
+            }
             let mut right: Runs = vec![(
                 Style::Plain,
                 if level >= 2 { "PQC records " } else { "PQC " }.into(),
@@ -506,6 +560,12 @@ impl Dashboard {
             right.push((Style::Pqc, percent.clone()));
             let mut rule = Rule::new(g, g.top, fw);
             if rule.title(1, left) && rule.title_before(fw.saturating_sub(5), right) {
+                return rule.line();
+            }
+        }
+        if let Some(marker) = marker(0) {
+            let mut rule = Rule::new(g, g.top, fw);
+            if rule.title(1, vec![(style, mode.into()), (Style::Dim, g.dot.into()), marker]) {
                 return rule.line();
             }
         }
@@ -711,6 +771,9 @@ impl Dashboard {
         if !self.detail {
             return Vec::new();
         }
+        if self.sovereign {
+            return self.sovereign_lines(inner);
+        }
         let Some(m) = self.selected() else {
             return Vec::new();
         };
@@ -742,6 +805,37 @@ impl Dashboard {
                 Style::Dim,
                 format!("     +{} more, press . to scroll", rest.len() - shown),
             ));
+        }
+        lines
+    }
+
+    /// The sovereign PQC in use: a title, then one line for each algorithm.
+    fn sovereign_lines(&self, inner: usize) -> Vec<Line> {
+        let (counts, seen) = &self.sample.sovereign;
+        let title = format!("     SOVEREIGN PQC {} of {} in the catalog", counts.used, counts.total);
+        let mut lines = vec![fitted(Line::of(Style::Alert, title), inner)];
+        if seen.is_empty() {
+            lines.push(Line::of(Style::Dim, "     None seen yet"));
+            return lines;
+        }
+        let rest = &seen[self.offset.min(seen.len() - 1)..];
+        let room = DETAIL_ROWS - 1;
+        let more = rest.len() > room;
+        let shown = if more { room - 1 } else { rest.len() };
+        for found in &rest[..shown] {
+            let kind = components::TYPES.iter().find(|(kind, _)| *kind == found.kind).map_or(found.kind, |(_, label)| label);
+            let records = match found.records {
+                0 => "key share".to_string(),
+                1 => "1 record".to_string(),
+                n => format!("{n} records"),
+            };
+            let line = Line::of(Style::Plain, "     ")
+                .add(Style::Alert, found.name)
+                .add(Style::Dim, format!("  {} · {kind} · {records}", found.origin));
+            lines.push(fitted(line, inner));
+        }
+        if more {
+            lines.push(Line::of(Style::Dim, format!("     +{} more, press . to scroll", rest.len() - shown)));
         }
         lines
     }
@@ -935,14 +1029,22 @@ impl Dashboard {
     }
 
     // Six kinds when they fit, otherwise KEMs and signatures with a total.
-    fn catalog_lines(&self, rows: usize) -> Vec<Line> {
+    fn catalog_lines(&self, rows: usize, g: &Glyphs) -> Vec<Line> {
         let row = |label: &str, counts: CatalogCounts| {
-            Line::of(Style::Plain, format!("{label:<12} "))
+            Line::of(Style::Plain, format!("{label:<13}"))
                 .add(
                     if counts.used == 0 { Style::Dim } else { Style::Good },
                     format!("{:>3}", counts.used),
                 )
                 .add(Style::Dim, format!(" of {:>3}", counts.total))
+        };
+        // A sovereign PQC algorithm in use turns its row bold orange.
+        let sovereign = |counts: CatalogCounts| {
+            if counts.used == 0 {
+                row("Sovereign PQC", counts)
+            } else {
+                Line::of(Style::Alert, format!("{:<13}{:>3} of {:>3}", "Sovereign PQC", counts.used, counts.total))
+            }
         };
         let mut lines = Vec::new();
         let mut total = CatalogCounts::default();
@@ -950,7 +1052,8 @@ impl Dashboard {
             total.total += counts.total;
             total.used += counts.used;
         }
-        if rows >= self.sample.catalog.len() {
+        // Each type and the sovereign row; Total, also in the key line, when there is room.
+        if rows > self.sample.catalog.len() {
             for (kind, label) in components::TYPES {
                 if let Some(&counts) = self.sample.catalog.get(kind) {
                     lines.push(row(label, counts));
@@ -968,8 +1071,18 @@ impl Dashboard {
                 lines.push(row(label, counts));
             }
         }
-        if lines.len() < rows {
+        // A rule sets the sovereign row apart: its algorithms are also counted
+        // in the types above. Total, also in the key line, comes with the rule.
+        if rows >= lines.len() + 3 {
             lines.push(row("Total", total));
+        }
+        if rows >= lines.len() + 2 {
+            lines.push(Line::of(Style::Dim, g.rule.repeat(CATALOG)));
+        }
+        // The sovereign row stays when the panel is short.
+        lines.truncate(rows.saturating_sub(1));
+        if rows > 0 {
+            lines.push(sovereign(self.sample.sovereign.0));
         }
         lines.resize_with(rows, Line::default);
         lines
@@ -980,7 +1093,7 @@ impl Dashboard {
             (g.arrows.0, "move the cursor"),
             ("1-4", "jump to a layer"),
             (g.arrows.1, "previous/next layer"),
-            ("d", "list row algorithms"),
+            ("d", "row algorithms, sovereign"),
             (", .", "scroll that list"),
             ("h", "wire header bytes"),
             ("t", "upgrade targets"),
@@ -1166,7 +1279,7 @@ impl Dashboard {
         } else if self.targets {
             1 + self.sample.targets.len().clamp(1, TARGET_ROWS)
         } else if split {
-            self.sample.catalog.len() + 1
+            self.sample.catalog.len() + 3
         } else {
             MAX_EVENTS
         };
@@ -1224,7 +1337,7 @@ impl Dashboard {
                 rule.title(1, title("RECENT PQC EVENTS"));
                 rule.title(divider + 1, title("Unique PQC Seen"));
                 frame.push(rule.line());
-                let catalog = self.catalog_lines(panel);
+                let catalog = self.catalog_lines(panel, g);
                 for (event, catalog) in self.event_lines(panel, events).into_iter().zip(catalog) {
                     frame.push(boxed(g, vec![(event, events), (catalog, CATALOG)]));
                 }
@@ -1445,8 +1558,8 @@ mod tests {
             // The newest event comes first.
             ("Signature    MLDSA44", "All KEMs       2 of 111"),
             ("Signature    ML-DSA-65", "All sigs.      2 of 196"),
-            ("Signature    MLDSA44", "Total          4 of 307"),
-            ("Signature    ML-DSA-65", "┃                         ┃"),
+            ("Signature    MLDSA44", "───────────────────────"),
+            ("Signature    ML-DSA-65", "Sovereign PQC  0 of  60"),
         ]) {
             assert!(line.contains(event) && line.contains(catalog), "{line}");
         }
@@ -1466,7 +1579,7 @@ mod tests {
         let expanded = screen(&view, 80, 24);
         assert!(expanded[1].starts_with("┣━ LAYER") && expanded[2].contains("APPLICATION"));
         assert!(expanded[16..].iter().any(|line| line.contains("Stateful sig   0 of   6")));
-        assert!(row(&expanded, "Total").contains("4 of 307"));
+        assert!(row(&expanded, "Sovereign PQC").contains("0 of  60"));
         view.key(Key::ToggleChart);
         assert_eq!(screen(&view, 80, 24), lines);
         assert_eq!(view.history.len(), 1);
@@ -1745,11 +1858,63 @@ mod tests {
             ("Hybrid sig.", 21),
             ("Composite", 37),
             ("Stateful sig", 6),
-            ("Total", 307),
+            ("Sovereign PQC", 60),
         ] {
-            let catalog = format!("┃ {name:<12}   0 of {total:>3} ┃");
+            let catalog = format!("┃ {name:<13}  0 of {total:>3} ┃");
             assert!(lines.iter().any(|line| line.ends_with(&catalog)), "{catalog}\n{}", lines.join("\n"));
         }
+    }
+
+    #[test]
+    fn sovereign_pqc_turns_its_row_orange_and_d_lists_it() {
+        let stats = stats(true);
+        let mut view = Dashboard::new(&stats);
+        view.chart = false;
+        let orange = |view: &Dashboard| {
+            view.frame(79, 24, &UTF8)
+                .iter()
+                .map(|line| line.render(79, true))
+                .find(|line| line.contains("Sovereign PQC"))
+                .map(|line| line.contains("\x1b[1;38;5;208mSovereign PQC"))
+        };
+        assert_eq!(orange(&view), Some(false));
+        // d alone opens the row's algorithms and closes again without sovereign PQC.
+        view.key(Key::ToggleDetail);
+        view.key(Key::ToggleDetail);
+        assert!(!view.detail && !view.sovereign);
+
+        stats.record(Kind::Ssl, r#"{"curve":"curveSM2MLKEM768"}"#);
+        view.refresh_sample(&stats);
+        let (counts, seen) = &view.sample.sovereign;
+        assert_eq!((counts.used, counts.total), (1, 60));
+        assert_eq!((seen[0].name, seen[0].origin, seen[0].records), ("curveSM2MLKEM768", "China", 1));
+        assert_eq!(orange(&view), Some(true));
+        let lines = screen(&view, 80, 24);
+        assert!(row(&lines, "Sovereign PQC").ends_with("Sovereign PQC  1 of  60 ┃"));
+        // The status line carries the marker at every width, in bold orange.
+        assert!(lines[0].contains(" · SOVEREIGN PQC 1 "), "{}", lines[0]);
+        assert!(view.status_rule(79, &UTF8).render(79, true).contains("\x1b[1;38;5;208mSOVEREIGN PQC 1"));
+        for width in [60, 40, 30] {
+            let line = view.status_rule(width, &UTF8).render(width, false);
+            assert!(line.contains("SOVEREIGN PQC 1") || line.contains("SOV 1"), "{line}");
+        }
+
+        // d: the row's algorithms, then the sovereign PQC, then closed.
+        view.key(Key::ToggleDetail);
+        assert!(view.detail && !view.sovereign);
+        view.key(Key::ToggleDetail);
+        assert!(view.detail && view.sovereign);
+        let lines = screen(&view, 80, 24);
+        let title = row(&lines, "SOVEREIGN PQC 1 of 60");
+        assert!(title.starts_with("┃      SOVEREIGN"), "{title}");
+        assert!(row(&lines, "curveSM2MLKEM768  China").contains("China · Hybrid KEM · 1 record"));
+        view.key(Key::ToggleDetail);
+        assert!(!view.detail && !view.sovereign);
+        // Moving the cursor returns the detail to the rows.
+        view.key(Key::ToggleDetail);
+        view.key(Key::ToggleDetail);
+        view.key(Key::ScrollDown);
+        assert!(view.detail && !view.sovereign);
     }
 
     #[test]
@@ -2028,9 +2193,30 @@ mod tests {
     }
 
     #[test]
+    fn modern_terminals_start_in_neon_and_others_in_classic() {
+        let pick = |vars: &[(&str, &str)], unicode: bool| {
+            let vars: std::collections::HashMap<String, String> = vars.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+            Theme::pick(|name| vars.get(name).cloned(), unicode)
+        };
+        assert_eq!(pick(&[("TERM", "xterm-256color")], true), Theme::Neon);
+        assert_eq!(pick(&[("TERM", "xterm"), ("COLORTERM", "truecolor")], true), Theme::Neon);
+        assert_eq!(pick(&[("TERM", "xterm"), ("TERM_PROGRAM", "Apple_Terminal")], true), Theme::Neon);
+        assert_eq!(pick(&[("WT_SESSION", "1")], true), Theme::Neon);
+        // The Linux console, old terminal types and terminals without UTF-8 stay classic.
+        assert_eq!(pick(&[("TERM", "linux"), ("COLORTERM", "truecolor")], true), Theme::Classic);
+        assert_eq!(pick(&[("TERM", "vt100")], true), Theme::Classic);
+        assert_eq!(pick(&[("TERM", "xterm")], true), Theme::Classic);
+        assert_eq!(pick(&[("TERM", "xterm-256color")], false), Theme::Classic);
+        // PQSEE_THEME wins.
+        assert_eq!(pick(&[("TERM", "xterm-256color"), ("PQSEE_THEME", "classic")], true), Theme::Classic);
+        assert_eq!(pick(&[("TERM", "linux"), ("PQSEE_THEME", "NEON")], true), Theme::Neon);
+        assert_eq!(pick(&[("TERM", "linux"), ("PQSEE_THEME", "matrix")], false), Theme::Matrix);
+    }
+
+    #[test]
     fn neon_theme_keeps_the_layout_and_colors_in_new_glyphs() {
         let mut view = filled(true);
-        assert_eq!(view.theme, Theme::Classic);
+        view.theme = Theme::Classic;
         view.key(Key::Theme);
         assert_eq!(view.theme, Theme::Neon);
         assert!(view.glyphs(true).vertical == NEON.vertical && view.glyphs(false).vertical == ASCII.vertical);
@@ -2057,6 +2243,7 @@ mod tests {
     #[test]
     fn matrix_theme_rains_green_on_black_and_keeps_the_layout() {
         let mut view = filled(true);
+        view.theme = Theme::Classic;
         view.key(Key::Theme);
         view.key(Key::Theme);
         assert_eq!((view.theme, view.palette()), (Theme::Matrix, Palette::Matrix));

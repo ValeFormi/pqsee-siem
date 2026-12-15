@@ -1,3 +1,31 @@
+# PQSee 0.3.10
+
+## Sovereign PQC, QUIC servers and a session summary
+
+- The `Unique PQC Seen` panel ends with a `Sovereign PQC` row: the post-quantum algorithms of national programs from China, Japan, Korea and Russia in the traffic, of the 60 in the catalog. The row and a `SOVEREIGN PQC` marker on the top line turn bold orange when one appears.
+- Press `d` once for the algorithms of the selected row and again for each sovereign PQC algorithm with its origin, type and record count.
+- QUIC key exchanges appear in the recent events as soon as the server key share passes, with the server name and port. Wire lines also end with the server.
+- When a live capture or replay ends, by `q`, Ctrl-C or `--duration`, PQSee prints a summary table of each measure, its PQC share and its top algorithm.
+- The dashboard opens in the NEON theme on a modern UTF-8 terminal and in the classic theme elsewhere, such as the Linux console. `PQSEE_THEME=classic`, `neon` or `matrix` still chooses one.
+- The installer's `live` and `community` modes and the commands in the guides capture for 300 seconds instead of 60.
+- [PQSee in detail](https://github.com/ncsa/pqsee/blob/v0.3.10/src/getting-started/DETAILS.md#a-span-port-or-network-tap) explains how to capture from a SPAN port or network tap, and its live view example is new.
+
+[Getting Started](https://github.com/ncsa/pqsee/blob/v0.3.10/src/getting-started/README.md) · [PQSee 0.3.10 on crates.io](https://crates.io/crates/pqsee/0.3.10)
+
+## Download PQSee 0.3.10
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-0.3.10-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-0.3.10-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-0.3.10-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-0.3.10-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-0.3.10-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-0.3.10-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.9
 
 ## Clearer messages when sharing cannot open an app

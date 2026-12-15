@@ -14,36 +14,36 @@
 Use [Cargo](https://rustup.rs) to install the CLI from crates.io.
 
 ```sh
-cargo install --locked --version 0.3.9 pqsee
+cargo install --locked --version 0.3.10 pqsee
 pqsee --version
 pqsee --help
 ```
 
 To analyze a local packet capture, run `pqsee analyze capture.pcap capture-results`.
 
-Without Rust, use the command for your platform in an empty, writable folder. It downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS) and opens the live dashboard for 60 seconds.
+Without Rust, use the command for your platform in an empty, writable folder. It downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies the binary against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS) and opens the live dashboard for five minutes.
 
 <!-- pqsee:live -->
 ```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh live --duration 60
+curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh live --duration 300
 ```
 
 <!-- pqsee:live -->
 ```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd live --duration 60"
+cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd live --duration 300"
 ```
 
 The Windows command works in Command Prompt and PowerShell. Live capture needs `sudo` or an Administrator window.
 
 ## Interactive dashboard
 
-Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal, or `pqsee analyze -i auto --live --tui --extended --system-info --duration 60` with capture privileges to watch live traffic for 60 seconds. The [dashboard](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#interactive-dashboard) reads top to bottom: the PQC share over time, a table of the four TCP/IP layers with client offers, PQC in use and the top algorithm, then recent PQC events and the catalog identifiers seen. Press `t` to list the servers of the TLS, QUIC and SSH key exchanges with whether the server or the client should upgrade, and `r` to mask their names. Use the arrow keys to move through the rows, `d` to list a row's algorithms, `?` for every key and `q` to finish.
+Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal, or `pqsee analyze -i auto --live --tui --extended --system-info --duration 300` with capture privileges to watch live traffic for five minutes. The [dashboard](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#interactive-dashboard) reads top to bottom: the PQC share over time, a table of the four TCP/IP layers with client offers, PQC in use and the top algorithm, then recent PQC events and the catalog identifiers seen. Press `t` to list the servers of the TLS, QUIC and SSH key exchanges with whether the server or the client should upgrade, and `r` to mask their names. Use the arrow keys to move through the rows, `d` to list a row's algorithms, `?` for every key and `q` to finish.
 
 ![PQSee 0.3.7 dashboard in the NEON theme during a 30-second loopback capture](https://raw.githubusercontent.com/ncsa/pqsee/main/src/getting-started/demo/live-en0.svg)
 
 ## Optional community reports
 
-[PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) writes a 28-column community CSV with [counts and percentages for each recognized algorithm](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption#algorithm-details). With capture privileges, run `pqsee analyze -i auto --live --extended --system-info --duration 60 --community-pqc-adoption`. This command prints live updates and leaves the terminal ready for the sharing prompt. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV also includes city, region, country, OS family, PQSee version, duration and aggregate counts. It excludes IP addresses and raw packets.
+[PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10) writes a 28-column community CSV with [counts and percentages for each recognized algorithm](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption#algorithm-details). With capture privileges, run `pqsee analyze -i auto --live --extended --system-info --duration 300 --community-pqc-adoption`. This command prints live updates and leaves the terminal ready for the sharing prompt. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV also includes city, region, country, OS family, PQSee version, duration and aggregate counts. It excludes IP addresses and raw packets.
 
 Review the CSV and press Enter to keep it local. Choosing `y` opens a prefilled GitHub issue and sends the CSV in the URL. Creating the issue makes it public. See the [submission guide](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption) for SSH and pull request options.
 
@@ -52,7 +52,7 @@ Review the CSV and press Enter to keep it local. Choosing `y` opens a prefilled 
 `pqsee` is a Rust program, and [rustup](https://rustup.rs) installs the Rust toolchain. The crate uses the Rust 2024 edition. We build with Rust 1.100. Cargo downloads the dependencies from crates.io. The build needs no libpcap, no OpenSSL, and no Zeek.
 
 ```sh
-git clone --branch v0.3.9 https://github.com/ncsa/pqsee
+git clone --branch v0.3.10 https://github.com/ncsa/pqsee
 cd pqsee/src/pqsee-rs
 cargo build --release
 export PATH="$PWD/target/release:$PATH"
@@ -61,7 +61,7 @@ pqsee --version
 
 The program is the single file `target/release/pqsee`. Copy it to any directory on your `PATH`.
 
-`pqsee` builds on Linux, macOS, and Windows. For live capture on Windows, run `pqsee analyze -i auto --live --tui --extended --system-info --duration 60` in an Administrator Command Prompt. Both `analyze` and `capture` support `-i auto` on all three systems. This chooses the default IPv4 interface or falls back to IPv6. To select a Windows adapter manually, use `netsh interface show interface` and specify its name with `-i`. [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
+`pqsee` builds on Linux, macOS, and Windows. For live capture on Windows, run `pqsee analyze -i auto --live --tui --extended --system-info --duration 300` in an Administrator Command Prompt. Both `analyze` and `capture` support `-i auto` on all three systems. This chooses the default IPv4 interface or falls back to IPv6. To select a Windows adapter manually, use `netsh interface show interface` and specify its name with `-i`. [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
 
 A sensor often has no development tools. For such a host, build a static Linux binary on another Linux machine and copy the file to the sensor.
 

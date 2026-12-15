@@ -822,6 +822,16 @@ pub(crate) struct CatalogCounts {
     pub used: usize,
 }
 
+/// A sovereign post-quantum algorithm seen in the traffic.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SovereignPqc {
+    pub name: &'static str,
+    pub origin: &'static str,
+    pub kind: &'static str,
+    /// Records that use it; 0 while only a server key share has shown it.
+    pub records: u64,
+}
+
 /// The extended tally of a capture in progress, fed one record at a time (`--live`).
 /// It counts with the code of the report, so both give the same numbers.
 pub struct LiveTally {
@@ -948,6 +958,26 @@ impl LiveTally {
             kinds.get_mut(self.catalog.get(id).kind.as_str()).expect("PQC catalog kind").used += 1;
         }
         kinds
+    }
+
+    /// Sovereign post-quantum catalog entries in use of all of them, and those
+    /// in use, most frequent first.
+    pub(crate) fn pqc_sovereign(&self) -> (CatalogCounts, Vec<SovereignPqc>) {
+        let total = self.catalog.entries().filter(|entry| entry.is_sovereign_pqc()).count();
+        let mut seen: Vec<SovereignPqc> = self
+            .pqc_ids
+            .iter()
+            .map(|&id| (id, self.catalog.get(id)))
+            .filter(|(_, entry)| entry.is_sovereign_pqc())
+            .map(|(id, entry)| SovereignPqc {
+                name: entry.name.as_str(),
+                origin: entry.origin.as_str(),
+                kind: entry.kind.as_str(),
+                records: self.tally.identifiers.iter().filter(|((_, i), _)| *i == id).map(|(_, n)| n).sum(),
+            })
+            .collect();
+        seen.sort_by(|a, b| b.records.cmp(&a.records).then(a.name.cmp(b.name)));
+        (CatalogCounts { total, used: seen.len() }, seen)
     }
 
     pub(crate) fn pqc_catalog_entries(&self) -> usize {

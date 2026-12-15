@@ -36,10 +36,10 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 . "$HOME/.cargo/env"
 ```
 
-Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.9 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
+Start in an empty folder so the extracted `pqsee/` directory has its own path. The commands below download and extract the PQSee 0.3.10 source ZIP, build `pqsee`, and add it to the `PATH` of the current shell. The last command prints the installed version.
 
 ```sh
-curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-source.zip -o pqsee.zip
+curl -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-source.zip -o pqsee.zip
 unzip -q pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -72,7 +72,7 @@ A live capture reads a BPF device. Run `pqsee` with `sudo`, or use an account th
 The [Windows quick start](README.md#2-live-capture) downloads and verifies the prebuilt binary. To build from source instead, install [rustup](https://rustup.rs) and accept the Visual Studio C++ build tools if prompted. Open a new Command Prompt or PowerShell window and run these commands.
 
 ```cmd
-curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-source.zip -o pqsee.zip
+curl.exe -fsSL https://github.com/ncsa/pqsee/releases/download/v0.3.10/pqsee-source.zip -o pqsee.zip
 tar.exe -xf pqsee.zip
 cd pqsee
 cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
@@ -81,10 +81,10 @@ cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
 For live capture, open **Command Prompt or PowerShell as Administrator** in the folder containing `pqsee.exe`. For the source build above, that folder is `pqsee\src\pqsee-rs\target\release`.
 
 ```cmd
-.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 60
+.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 300
 ```
 
-Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait 60 seconds for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 60` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
+Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait five minutes for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 300` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
 
 PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 
@@ -155,61 +155,59 @@ $ openssl s_client -connect 127.0.0.1:4433 -groups X25519MLKEM768 </dev/null 2>/
 Negotiated TLS1.3 group: X25519MLKEM768
 ```
 
-During the capture, the second terminal shows the live view. After ten seconds, it prints the report below the view. We recorded this trace with PQSee 0.2.4 on macOS 26 with OpenSSL 4.1.1. It shows the older seven-layer layout. [PQSee 0.3.1](README.md#interactive-dashboard) groups the same measurements into four TCP/IP layers.
+During the capture, the second terminal shows the live view. After ten seconds, it prints the report below the view, then the session summary. We recorded this trace with PQSee 0.3.9 on macOS 26 with OpenSSL 4.1.1.
 
 ```text
-$ pqsee analyze -i lo0 --live --duration 10 live-results
+$ sudo pqsee analyze -i lo0 --live --duration 10 live-results
 Listening on lo0 (loopback). Stop with Ctrl-C.
-PQSee 0.2.4 live · post-quantum cryptography on lo0 · 231 packets · 3 records                00:00:10 elapsed
-Started 2026-12-12 10:00:00 CST · 1 PQC record · 1/307 unique PQC identifier used
-Client offers            layer and measure  share   part/all     Server Accepted Algo
-                       ┏━ 7 APPLICATION ━━ kex ░░░░░░   0.0% ┓
-                       ┃ SSH key exchange    0.0%        0/1 ┃   [classical] curve25519-sha256 1
-                       ┃ SSH host key        0.0%        0/1 ┃   [classical] ssh-ed25519 1
-                       ┣━ 6 PRESENTATION ━ kex ███░░░  50.0% ┫
+PQSee 0.3.9 live · post-quantum cryptography on lo0 · 190 packets · 2 records                00:00:10 elapsed
+Started 2026-12-15 16:50:43 CST · 1 PQC record · 1/307 unique PQC identifier used
+Client offers            TCP/IP layers      share   part/all     Server Accepted Algo
+                       ┏━ 4 APPLICATION ━━ kex ███░░░  50.0% ┓
                        ┃ TLS key exchange   50.0%        1/2 ┃   [pqc] X25519MLKEM768 1 [classical] x25519 1
                        ┃ X.509 signature        -        0/0 ┃   no record yet
                        ┃ X.509 public key       -        0/0 ┃   no record yet
-                       ┣━ 5 SESSION ━━━━━━ kex ██░░░░  33.3% ┫
-                       ┃ session keys       33.3%        1/3 ┃   [pqc] TLS 1 [classical] TLS 1, SSH 1
-                       ┣━ 4 TRANSPORT ━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ TCP packets        98.7%    228/231 ┃   228 segments · 7 connections
-                       ┃ UDP packets         1.3%      3/231 ┃   3 datagrams · 0 QUIC connections
-                       ┣━ 3 NETWORK ━━━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ IPv4 packets                231/231 ┃   231 packets
-                       ┃ IPv6 packets                  0/231 ┃   0 packets
-                       ┣━ 2 DATA LINK ━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ Loopback frames             231/231 ┃   231 frames · 81.7 kB · 0 without IP
-                       ┣━ 1 PHYSICAL ━━━━━━━━━━━━━━━━━━━━━━━━┫
-                       ┃ lo0                             6/s ┃   16.6 kbit/s · promiscuous on
-WIRE      latest fields┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   first bytes as they were captured
-00:00:05 L6 TLS ServerHello key_share  [pqc] X25519MLKEM768 (0x11ec)  1,124 bytes
-  0000  11 ec 04 60 f1 90 68 5f ec 81 c5 bb  a0 22 38 27 51 99 ed 65 ef ba ef 18  │...`..h_....."8'Q..e....│
-  0018  23 98 32 8a bf 45 22 56 b3 d2 4f 37  ad b3 c6 44 0c e1 4d aa c6 df 2a e9  │#.2..E"V..O7...D..M...*.│
-00:00:04 L7 SSH client KEXINIT kex_algorithms  [classical] curve25519-sha256  331 bytes
-  0000  63 75 72 76 65 32 35 35 31 39 2d 73  68 61 32 35 36 2c 63 75 72 76 65 32  │curve25519-sha256,curve2│
-  0018  35 35 31 39 2d 73 68 61 32 35 36 40  6c 69 62 73 73 68 2e 6f 72 67 2c 65  │5519-sha256@libssh.org,e│
-
-
+                       ┃ session keys       50.0%        1/2 ┃   [pqc] TLS 1 [classical] TLS 1
+                       ┃ SSH key exchange       -        0/0 ┃   no record yet
+                       ┃ SSH host key           -        0/0 ┃   no record yet
+                       ┣━ 3 TRANSPORT ━━━━━━━━━━━━━━━━━━━━━━━┫
+                       ┃ TCP packets        93.2%    177/190 ┃   177 segments · 10 connections
+                       ┃ UDP packets         6.8%     13/190 ┃   13 datagrams · 0 QUIC connections
+                       ┣━ 2 INTERNET ━━━━━━━━━━━━━━━━━━━━━━━━┫
+                       ┃ IPv4 packets                177/190 ┃   177 packets
+                       ┃ IPv6 packets                 13/190 ┃   13 packets
+                       ┣━ 1 LINK ━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫
+                       ┃ Loopback frames             190/190 ┃   190 frames · 51.1 kB · 0 without IP
+                       ┃ lo0                            22/s ┃   50.3 kbit/s · promiscuous on
+WIRE      latest fields┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛   hex of algorithm headers only, no keys or payload
+00:00:09 L4 TLS ClientHello key_share  [pqc] X25519MLKEM768 (0x11ec)  1,220 bytes  127.0.0.1:8444
+  0000  11 ec 04 c0                                                               │....                    │
 
 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 Settings  PQC catalog 307 identifiers · stop after 10 s · refresh 1 s · output live-results
           unlisted identifiers that may be PQC 0
-Captured 231 packets on lo0.
-Parsed the live capture: 231 packets (228 TCP, 3 UDP, 0 tunneled, 0 other), 7 connections; wrote 2 ssl, 1 ssh and 0 x509 records to 2 hourly files
-Published aggregate CSVs in live-results. Hourly archives analyzed: 2.
-PQC adoption, 2026-12-12 (UTC):
+Captured 190 packets on lo0.
+Parsed the live capture: 190 packets (177 TCP, 13 UDP, 0 tunneled, 0 other), 10 connections; wrote 3 ssl, 0 ssh and 0 x509 records to 1 hourly files
+Published aggregate CSVs in live-results. Hourly archives analyzed: 1.
+PQC adoption, 2026-12-15 (UTC):
   TLS key exchange              1 of 2 connections          50.0%  X25519MLKEM768 1
     completed handshakes only   1 of 2 connections          50.0%
-  SSH key exchange              0 of 1 sessions              0.0%
-  SSH server host key           0 of 1 sessions              0.0%
 Counts include only records that name an algorithm; certificates count once per day.
+
+PQSee live session summary: lo0 · 00:00:10 · 190 packets · 51.1 kB · 10 TCP and 0 QUIC connections
+┌──────────────────┬─────────┬───────┬─────────────────────────┐
+│ Measure          │ PQC/all │ Share │ Top algorithm in use    │
+├──────────────────┼─────────┼───────┼─────────────────────────┤
+│ TLS key exchange │     1/2 │ 50.0% │ [pqc] X25519MLKEM768 1  │
+├──────────────────┼─────────┼───────┼─────────────────────────┤
+│ All records      │     1/3 │ 33.3% │ 1 unique PQC identifier │
+└──────────────────┴─────────┴───────┴─────────────────────────┘
 $ cat live-results/pqc-algorithms.csv
 algorithm,kex_alg,host_key_alg,curve,certificate.key_alg,certificate.sig_alg
 X25519MLKEM768,0,0,1,0,0
 ```
 
-`pqsee` read 231 packets in seven connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. The machine of this trace also had one SSH session on the loopback interface, and it used a classical key exchange. Your counts will differ, because other programs also use the loopback interface.
+`pqsee` read 190 packets in ten connections on `lo0`, and two of the connections were the TLS handshakes of this step. The hybrid group `X25519MLKEM768` protected one of the two (50%), and the report lists the classical connection in the denominator. A browser on the machine of this trace also opened TLS connections to a local service on port 8444. The `WIRE` line shows the latest of its client key shares, and the third TLS record is one of its connections that had not finished a handshake, so it names no key exchange. The summary counts every record in its last row, so it shows 1 of 3. Your counts will differ, because other programs also use the loopback interface.
 
 Each row summarizes one field across the capture. Client offers and observed algorithms have independent totals. For example, a TLS client can advertise PQC signature schemes even when the server signature is encrypted or uses a classical scheme. The TLS 1.2 signature row counts all visible client signature offers on the left and only visible TLS 1.2 server signatures in the middle.
 
@@ -224,7 +222,7 @@ The printed view and wire headers use the layer numbers below. In the [interacti
 
 Application rows show the PQC share and the count as `part/all`. The numerator counts records with a PQC algorithm. The denominator counts all records that name an algorithm. The right column lists algorithms and their counts. The tag `[pqc]` marks a post-quantum or hybrid algorithm of the catalog, and `[classical]` marks every other named algorithm. The tag `[unlisted]` marks a code point that no table names. With `--extended`, the left column counts offers that include PQC. The QUIC row counts individual key shares. TCP and UDP show their share of all packets. The Internet and Link rows show counts and rates.
 
-`WIRE` shows algorithm headers. For TLS, the current build displays the group and key length only. In the older trace above, `11 ec` identifies `X25519MLKEM768` and `04 60` specifies a length of 1,120 bytes. Other fields include the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm` and the first eight bytes of a DNSSEC signature record. `Settings` repeats the options of the run and the size of the catalog.
+`WIRE` shows algorithm headers, and each line ends with the server. For TLS, it displays the group and key length only. In the trace above, `11 ec` identifies `X25519MLKEM768` and `04 c0` specifies a key share of 1,216 bytes. Other fields include the SSH `kex_algorithms` list, the X.509 `signatureAlgorithm` and the first eight bytes of a DNSSEC signature record. `Settings` repeats the options of the run and the size of the catalog.
 
 A connection enters the view when its handshake ends. `pqsee` redraws the view in place every second, and `--refresh` sets another interval in seconds. The full printed view needs a terminal of 110 columns and 40 rows. A narrower terminal clips the right column, and a shorter terminal drops the lines at the bottom. The certificate lines stay empty here, because TLS 1.3 encrypts the server certificate.
 
@@ -239,7 +237,7 @@ When standard error is a file or a pipe, `pqsee` writes one line for each interv
 [00:00:05] 146 packets; TLS key exchange 1 of 2
 ```
 
-A live capture needs the right to read packets, as the install section describes for each system. The account of this trace can read `/dev/bpf*`, so the command has no `sudo`.
+A live capture needs the right to read packets, as the install section describes for each system. This trace uses `sudo`. An account that can read `/dev/bpf*` on macOS, or a binary with `cap_net_raw` on Linux, needs no `sudo`.
 
 The same option reads a production interface, typically `eth0` on Linux and `en0` on macOS. The second command below writes logs in place of counts, as in step 5.
 
@@ -247,6 +245,10 @@ The same option reads a production interface, typically `eth0` on Linux and `en0
 sudo pqsee analyze -i eth0 --live --system-info --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 ```
+
+The dashboard opens in the NEON theme when the terminal is a modern emulator with UTF-8, such as one that sets `TERM=xterm-256color` or `COLORTERM=truecolor`. Other terminals, such as the Linux console, get the classic theme. Press `v` to cycle through the classic, NEON and MATRIX themes, or start with `PQSEE_THEME=classic`, `neon` or `matrix`.
+
+The `Unique PQC Seen` panel ends with a `Sovereign PQC` row: the post-quantum algorithms of national programs from China, Japan, Korea and Russia that the traffic uses, of the 60 in the catalog. The row turns bold orange when the count is above zero, and the top line of the dashboard adds a bold orange `SOVEREIGN PQC` marker with the count (`SOV` in a narrow terminal). Press `d` once to list the algorithms of the selected row, and again to list each sovereign PQC algorithm with its origin, type and record count. A third press closes the list. To see the row in a replay, run `pqsee analyze data/pqc-pcaps/profiles/02-tls-sovereign.pcap --live --tui --extended`.
 
 We recorded the 30-second demo above step 1 with PQSee 0.3.7 in the NEON theme on the Mac’s loopback interface.
 
@@ -299,8 +301,8 @@ pqsee analyze data/pqc-pcaps/real/real-handshakes.pcap --live --extended --speed
 The view of a replay differs from the view of an interface in three places. The lines below are from the command above.
 
 ```text
-PQSee 0.2.4 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
-                       ┃ capture file                    3/s ┃   4.8 kbit/s · replay at 4x
+PQSee 0.3.9 live · replay of real-handshakes.pcap · 2,294 packets · 115 records         00:04:25 capture time
+                       ┃ capture file                    3/s ┃   4.7 kbit/s · replay at 4x
 Settings  PQC catalog 307 identifiers · replay at 4x · refresh 1 s · extended fields · output replay-results
 ```
 

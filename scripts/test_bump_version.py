@@ -34,8 +34,8 @@ class ReleaseDocsTest(unittest.TestCase):
 
     def test_commands_match_by_mode_and_platform(self):
         block = re.compile(r"<!-- pqsee:(\w+) -->\n```(sh|cmd)\n([^\n]+)")
-        live = "analyze -i auto --live --tui --extended --system-info --duration 60"
-        community = "analyze -i auto --live --extended --system-info --duration 60 --community-pqc-adoption"
+        live = "analyze -i auto --live --tui --extended --system-info --duration 300"
+        community = "analyze -i auto --live --extended --system-info --duration 300 --community-pqc-adoption"
         for version in (None, "9.87.65"):
             if version:
                 self.bump(version)
@@ -50,7 +50,7 @@ class ReleaseDocsTest(unittest.TestCase):
                 for mode, args in (("live", live), ("community", community)):
                     line = examples[mode, shell].removesuffix('"')
                     if "/install." in line:
-                        self.assertTrue(line.endswith(f" {mode} --duration 60"), line)
+                        self.assertTrue(line.endswith(f" {mode} --duration 300"), line)
                     else:
                         exe = "sudo ./pqsee" if shell == "sh" else r".\pqsee.exe"
                         self.assertTrue(line.endswith(f" && {exe} {args}"), line)

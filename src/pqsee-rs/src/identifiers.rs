@@ -88,7 +88,16 @@ impl Identifier {
     pub fn is_post_quantum(&self) -> bool {
         self.kind != "classical"
     }
+
+    /// Post-quantum and from a national program outside the NIST and IETF
+    /// track, such as China's, Korea's KpqC or Japan's.
+    pub fn is_sovereign_pqc(&self) -> bool {
+        self.is_post_quantum() && SOVEREIGN_ORIGINS.contains(&self.origin.as_str())
+    }
 }
+
+/// The origins of national post-quantum programs.
+pub const SOVEREIGN_ORIGINS: [&str; 4] = ["China", "Japan", "Korea", "Russia"];
 
 #[derive(Clone, Debug)]
 enum Pattern {

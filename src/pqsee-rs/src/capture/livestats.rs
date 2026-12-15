@@ -306,6 +306,8 @@ enum Style {
     Pqc,
     Warn,
     Info,
+    /// Bold orange: a sovereign PQC algorithm is in the traffic.
+    Alert,
 }
 
 /// The colors of a rendered line: the classic terminal colors, or MATRIX
@@ -327,6 +329,7 @@ impl Style {
                 Style::Pqc => "\x1b[1;92;40m",
                 Style::Warn => "\x1b[91;40m",
                 Style::Info => "\x1b[92;40m",
+                Style::Alert => "\x1b[1;38;5;208;40m",
             };
         }
         match self {
@@ -338,6 +341,7 @@ impl Style {
             Style::Pqc => "\x1b[1;32m",
             Style::Warn => "\x1b[33m",
             Style::Info => "\x1b[36m",
+            Style::Alert => "\x1b[1;38;5;208m",
         }
     }
 }

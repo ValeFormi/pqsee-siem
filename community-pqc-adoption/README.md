@@ -17,7 +17,7 @@ Instead of the GitHub prompt, add one or both options to the capture command. Th
 - `--share-email ADDRESS` opens a draft in your mail app with both CSV files in the body. A draft too long for a mail link asks you to attach the two files instead.
 
 ```sh
-bash install.sh community --duration 60 --share-box https://app.box.com/f/0123abcd --share-email pqc-reports@example.org
+bash install.sh community --duration 300 --share-box https://app.box.com/f/0123abcd --share-email pqc-reports@example.org
 ```
 
 PQSee prints both files before it opens anything, and nothing is sent until you upload the files or send the email. `--community-note "campus Wi-Fi"` adds a short note to the metadata. Letters, digits, spaces and simple punctuation are kept, and commas become semicolons.
@@ -73,7 +73,7 @@ The summary pools counts separately for each measure. A single connection can co
 
 ## Algorithm details
 
-[PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
+[PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10) writes a 31-column CSV: the 28 columns of PQSee 0.3.1 to 0.3.7, with `os_version`, `asn` and `link_speed_mbps`. The importer also accepts older 12-, 21- and 28-column files. Only the 28- and 31-column formats include counts for individual algorithms.
 
 Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
 

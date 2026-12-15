@@ -6,7 +6,7 @@
 #   scripts/live.sh [--neon | --matrix] [--no-traffic] [PQSEE OPTIONS...]
 #
 # Examples
-#   scripts/live.sh                      60 seconds on the default interface
+#   scripts/live.sh                      300 seconds on the default interface
 #   scripts/live.sh --neon               the same in the NEON theme (v cycles themes)
 #   scripts/live.sh --matrix             green on black, with digital rain
 #   scripts/live.sh --duration 120 -i en0
@@ -44,7 +44,7 @@ done
 given=" ${args[*]-} "
 options=(--live --tui --extended --system-info)
 case "$given" in *" -i "* | *" --interface "* | *" --interface="*) ;; *) options=(-i auto "${options[@]}") ;; esac
-case "$given" in *" --duration "* | *" --packets "*) ;; *) options+=(--duration 60) ;; esac
+case "$given" in *" --duration "* | *" --packets "*) ;; *) options+=(--duration 300) ;; esac
 for flag in --live --tui --extended --system-info; do
     case "$given" in *" $flag "*) options=("${options[@]/$flag}") ;; esac
 done
