@@ -263,6 +263,29 @@ Over local sockets, we replayed the TLS, SSH and DNSSEC handshakes of [`real-han
 
 `pqsee` reads Ethernet, loopback, and raw IP interfaces. It keeps the records in temporary files until the capture ends, so set a limit for an unattended run.
 
+### A SPAN port or network tap
+
+On Linux and macOS, `pqsee` reads a switch SPAN (mirror) port or a network tap like any other interface. Connect the mirror to a spare interface, bring it up without an IP address, and capture on it.
+
+```sh
+sudo ip link set eth1 up
+sudo pqsee analyze -i eth1 --live --tui --extended span-results
+```
+
+Promiscuous mode is on by default on Linux and macOS, so the interface keeps frames addressed to other machines. `--no-promiscuous` turns it off. The decoder removes 802.1Q and QinQ VLAN tags, MPLS labels, GRE, ERSPAN types I to III, VXLAN and Geneve. Remote SPAN (RSPAN or ERSPAN) and cloud traffic mirroring therefore reach the inner TLS, QUIC and SSH connections. The live view counts these packets as tunneled.
+
+- **Mirror both directions.** The client's offer and the server's choice travel in opposite directions. Configure the SPAN session to copy both received and transmitted traffic. Otherwise, key exchanges appear incomplete.
+- **Use Linux or macOS.** [Packet Monitor on Windows](#windows) captures with promiscuous mode off, so it never receives frames that the mirror sends to other machines. WSL 2 sees only its own virtual network.
+- **Busy links.** `pqsee` reads packets one at a time in a single process, which suits an access port. For a busy uplink, write rotating captures with `tcpdump` and analyze the folder, or pipe `tcpdump` into `pqsee`.
+
+```sh
+sudo tcpdump -i eth1 -w '/data/span-%Y%m%d%H%M.pcap' -G 300
+pqsee analyze /data/ span-results
+sudo tcpdump -i eth1 -w - | pqsee analyze - span-results
+```
+
+A SPAN port carries other people's traffic. Contribute a [community report](../../community-pqc-adoption/README.md) only if you may publish measurements of that network. The report's link speed is that of the mirror interface, not that of the mirrored link.
+
 ### A capture file in the live view
 
 `--live` also accepts a capture file, a folder of captures, or packets on standard input. `pqsee` then replays the packets at the pace of their time stamps and shows the same view. A replay needs no `sudo`, so it suits a demonstration or a capture from another machine.
