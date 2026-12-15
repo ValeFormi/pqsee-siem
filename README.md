@@ -47,6 +47,7 @@ No existing Zeek deployment is required.
   <br>
   <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"><strong>Register for the webinar: Thursday, December 17, 12:00 p.m. CT</strong></a>
 </p>
+
 ## Getting started
 
 Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:
@@ -121,6 +122,7 @@ cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/downl
 ```
 
 </details>
+
 ## What PQSee Measures
 
 PQSee recognizes [307 PQC identifiers across 36 algorithm families](CATALOG.md), including standardized, experimental and hybrid algorithms.
@@ -133,7 +135,9 @@ The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-si
 In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
 
 </details>
+
 PQSee looks for PQC in these log fields. DNSSEC results need the `--extended` option.
+
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
 | TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
