@@ -41,8 +41,9 @@ No existing Zeek deployment is required to get started.
 
 ## What PQSee Measures
 
+PQSee recognizes [307 PQC identifiers across 36 algorithm families](CATALOG.md), including standardized, experimental and hybrid algorithms.
 
-PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia.
+The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in Europe, Russia, the Middle East and Asia.
 
 <details>
 <summary><strong>Sovereign PQC</strong></summary>
