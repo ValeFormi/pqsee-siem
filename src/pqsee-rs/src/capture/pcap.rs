@@ -142,7 +142,7 @@ impl Reader {
             _ => return Err(invalid("bad pcapng byte-order magic")),
         };
         let total = u32_at(&head, 0, big_endian) as usize;
-        if total < 28 || total % 4 != 0 {
+        if total < 28 || !total.is_multiple_of(4) {
             return Err(invalid("bad pcapng section header length"));
         }
         let mut rest = vec![0u8; total - 12];
@@ -197,7 +197,7 @@ impl Reader {
                     _ => return Err(invalid("bad pcapng byte-order magic")),
                 };
                 let total = u32_at(&head, 4, big) as usize;
-                if total < 28 || total % 4 != 0 {
+                if total < 28 || !total.is_multiple_of(4) {
                     return Err(invalid("bad pcapng section header length"));
                 }
                 let mut rest = vec![0u8; total - 12];
@@ -209,7 +209,7 @@ impl Reader {
             }
             let block_type = u32_at(&head, 0, big_endian);
             let total = u32_at(&head, 4, big_endian) as usize;
-            if total < 12 || total % 4 != 0 || total > 0x0400_0000 {
+            if total < 12 || !total.is_multiple_of(4) || total > 0x0400_0000 {
                 return Err(invalid("bad pcapng block length"));
             }
             self.buffer.resize(total - 8, 0);

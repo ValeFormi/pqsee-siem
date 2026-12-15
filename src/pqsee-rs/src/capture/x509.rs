@@ -185,8 +185,8 @@ fn string_chars(value: &Tlv) -> Option<Vec<u32>> {
     match value.tag {
         0x0c => std::str::from_utf8(body).ok().map(|s| s.chars().map(u32::from).collect()),
         0x12..=0x1b => Some(body.iter().map(|&b| u32::from(b)).collect()),
-        0x1c if body.len() % 4 == 0 => Some(body.chunks_exact(4).map(|c| u32::from_be_bytes([c[0], c[1], c[2], c[3]])).collect()),
-        0x1e if body.len() % 2 == 0 => Some(body.chunks_exact(2).map(|c| u32::from(u16::from_be_bytes([c[0], c[1]]))).collect()),
+        0x1c if body.len().is_multiple_of(4) => Some(body.as_chunks::<4>().0.iter().map(|c| u32::from_be_bytes([c[0], c[1], c[2], c[3]])).collect()),
+        0x1e if body.len().is_multiple_of(2) => Some(body.as_chunks::<2>().0.iter().map(|c| u32::from(u16::from_be_bytes([c[0], c[1]]))).collect()),
         _ => None,
     }
 }
@@ -208,7 +208,7 @@ fn escape_value(chars: &[u32]) -> String {
             continue;
         }
         let b = c as u8;
-        if b > 0x7f || b < 0x20 || b == 0x7f {
+        if !(0x20..=0x7f).contains(&b) || b == 0x7f {
             out.push_str(&format!("\\{b:02X}"));
         } else if b",+\"\\<>;".contains(&b) || (i == 0 && (b == b'#' || b == b' ')) || (i == last && b == b' ') {
             out.push('\\');
@@ -774,7 +774,7 @@ mod tests {
         let sig_alg = tlv(0x30, &oid(&[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b]));
         let mut spki_body = tlv(0x30, &oid(key_oid));
         let mut bits = vec![0u8];
-        bits.extend(std::iter::repeat(0u8).take(key_len));
+        bits.extend(std::iter::repeat_n(0u8, key_len));
         spki_body.extend(tlv(0x03, &bits));
         let spki = tlv(0x30, &spki_body);
         let validity = tlv(0x30, &[tlv(0x17, b"261201000000Z"), tlv(0x17, b"271201000000Z")].concat());

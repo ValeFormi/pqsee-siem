@@ -1866,7 +1866,7 @@ mod tests {
         assert!(lines.iter().all(|line| line.chars().count() == 79), "{text}");
         for (cols, rows) in [(110, 40), (60, 24), (40, 30)] {
             let wide = screen(&view, cols, rows);
-            assert!(wide.iter().all(|line| line.chars().count() <= cols - 1), "{}", wide.join("\n"));
+            assert!(wide.iter().all(|line| line.chars().count() < cols), "{}", wide.join("\n"));
         }
 
         view.key(Key::Redact);

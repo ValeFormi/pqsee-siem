@@ -178,9 +178,7 @@ pub(crate) struct Parsed {
 
 /// Parses a DNS response. `None` when the bytes are not a DNS response.
 pub(crate) fn parse(message: &[u8]) -> Option<Parsed> {
-    let Some((flags, qd, an, ns, ar)) = super::dnsheader::header(message) else {
-        return None;
-    };
+    let (flags, qd, an, ns, ar) = super::dnsheader::header(message)?;
     // A response to a standard query.
     if flags & 0x8000 == 0 || (flags >> 11) & 0x0F != 0 {
         return None;

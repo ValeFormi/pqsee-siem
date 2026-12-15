@@ -192,6 +192,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(clippy::useless_vec)] // row! builds the Vec that write_row borrows
     fn csv_quoting_matches_python() {
         let mut out = Vec::new();
         write_row(&mut out, &row!["a,b", "q\"x", " lead", "t\tab", "cr\rx", "", 1u64, 0.0, "nl\nx"]).unwrap();

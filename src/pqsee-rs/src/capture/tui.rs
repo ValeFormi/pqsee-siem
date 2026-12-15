@@ -124,11 +124,10 @@ pub fn spawn_keys() -> Receiver<Key> {
                             break;
                         }
                         pending.drain(..used);
-                        if let Some(key) = key {
-                            if tx.send(key).is_err() {
+                        if let Some(key) = key
+                            && tx.send(key).is_err() {
                                 return;
                             }
-                        }
                         if pending.is_empty() {
                             break;
                         }

@@ -37,8 +37,6 @@ fn unavailable(value: &str) -> bool {
     value == MISSING || value == FAILED
 }
 
-type Hist = HashMap<Vec<String>, u64>;
-
 /// Returns the daily-adoption row and its PQC record count.
 #[allow(clippy::too_many_arguments)]
 fn daily_row<'a>(

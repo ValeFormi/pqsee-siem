@@ -325,21 +325,19 @@ fn scan_tls(path: &Path, ctx: &Context) -> io::Result<Tables> {
             Some(text) if !text.is_empty() && text != "-" => text,
             _ => MISSING,
         });
-        if let Some(domain) = cpp_extract_etld1(field_str(&server_name).unwrap_or("")) {
-            if !edu || (domain.len() > 4 && domain.ends_with(".edu")) {
+        if let Some(domain) = cpp_extract_etld1(field_str(&server_name).unwrap_or(""))
+            && (!edu || (domain.len() > 4 && domain.ends_with(".edu"))) {
                 let domain = domains.id(&domain);
                 *domain_counts.entry((domain, curve)).or_default() += 1;
                 let resumed = matches!(resumed, Some(Val::Bool(true)));
                 resumed_counts.entry(domain).or_default()[usize::from(!resumed)] += 1;
             }
-        }
-        if !edu {
-            if let Some(port) = port.as_ref().and_then(Val::as_int) {
+        if !edu
+            && let Some(port) = port.as_ref().and_then(Val::as_int) {
                 // json_object_get_int clamps to the int32 range.
                 let port = port.clamp(i32::MIN.into(), i32::MAX.into()) as i32;
                 *ports.entry((port, curve)).or_default() += 1;
             }
-        }
         for (role, address) in [&orig_h, &resp_h].into_iter().enumerate() {
             if let Some(ip) = field_str(address).and_then(net::inet_pton4) {
                 if !edu {
@@ -498,14 +496,13 @@ fn scan_py(path: &Path, proto: Proto, ctx: &Context) -> io::Result<Tables> {
                     continue;
                 };
                 let (kw, _) = keyword_id(&py_str_or_missing(&sig_alg), &mut keywords);
-                if let Some(Val::Seq { first: Some(first), .. }) = &sans {
-                    if let Val::Str(host) = first.as_ref() {
+                if let Some(Val::Seq { first: Some(first), .. }) = &sans
+                    && let Val::Str(host) = first.as_ref() {
                         let (domain, eco) = py_extract_etld1(host);
                         if domain != MISSING && (!edu || domain.ends_with(".edu")) {
                             *domains.entry((domain, eco, kw)).or_default() += 1;
                         }
                     }
-                }
             }
         }
         Ok::<_, io::Error>(())
@@ -674,7 +671,7 @@ fn most_common<'a>(entities: impl Iterator<Item = (&'a str, u64)>, n: i64) -> Ha
             }
         }
     }
-    totals.sort_by(|a, b| b.1.cmp(&a.1));
+    totals.sort_by_key(|&(_, count)| std::cmp::Reverse(count));
     totals.into_iter().take(n.max(0) as usize).map(|(name, _)| name).collect()
 }
 

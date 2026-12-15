@@ -660,7 +660,7 @@ fn grouped(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(digit);
@@ -828,11 +828,12 @@ fn printable(name: &str) -> String {
 /// The algorithms of one line as "[pqc] a 3, b 2 +1 [classical] c 4": as many
 /// names as `room` columns hold, then how many more there are, then the records alone.
 fn tagged(names: &[(String, u64, Tag)], room: usize) -> Runs {
-    let of = |tag: Tag| -> Vec<&(String, u64, Tag)> { names.iter().filter(|(_, _, t)| *t == tag).collect() };
-    let groups: Vec<(Tag, Vec<&(String, u64, Tag)>)> =
+    type Named<'a> = &'a (String, u64, Tag);
+    let of = |tag: Tag| -> Vec<Named> { names.iter().filter(|(_, _, t)| *t == tag).collect() };
+    let groups: Vec<(Tag, Vec<Named>)> =
         [Tag::Pqc, Tag::Classical, Tag::Unlisted].into_iter().map(|tag| (tag, of(tag))).filter(|(_, list)| !list.is_empty()).collect();
     // The text of a group with its first `shown` names; with none, its records.
-    let part = |list: &[&(String, u64, Tag)], shown: usize| -> String {
+    let part = |list: &[Named], shown: usize| -> String {
         if shown == 0 {
             return grouped(list.iter().map(|(_, n, _)| n).sum());
         }
@@ -1590,7 +1591,6 @@ mod tests {
         let view = stats(false);
         let dir = tempfile::tempdir().unwrap();
         let mut sink = Sink {
-            zeek: Default::default(),
             local: Vec::new(),
             writer: HourlyWriter::new(dir.path()),
             known_certs: HashMap::new(),

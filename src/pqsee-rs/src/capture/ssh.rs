@@ -93,6 +93,9 @@ struct Capabilities {
     compression: [Vec<Vec<u8>>; 2],
 }
 
+/// Name lists of (key exchange, host key) algorithms.
+type AlgorithmLists = (Vec<Vec<u8>>, Vec<Vec<u8>>);
+
 /// SSH::Info, the ssh.log record.
 #[derive(Default)]
 struct Info {
@@ -111,7 +114,7 @@ struct Info {
     host_key: Option<String>,
     capabilities: Option<Capabilities>,
     /// Extended mode: (key exchange, host key) algorithms offered by the client and the server.
-    offers: [Option<(Vec<Vec<u8>>, Vec<Vec<u8>>)>; 2],
+    offers: [Option<AlgorithmLists>; 2],
     host_key_type: Option<Vec<u8>>,
     host_key_signature: Option<Vec<u8>>,
     /// Extended mode: the largest field of the host key and of its signature
@@ -342,11 +345,10 @@ impl Ssh {
 
     /// Extended mode: the size of a side's key exchange value (Q_C or Q_S).
     fn kex_size(&mut self, side: usize, bytes: usize) {
-        if self.features.extended {
-            if let Some(info) = self.info.as_mut() {
+        if self.features.extended
+            && let Some(info) = self.info.as_mut() {
                 info.kex_bytes[side] = Some(bytes);
             }
-        }
     }
 
     /// ssh_server_host_key; in extended mode also the key's type and the
@@ -362,10 +364,12 @@ impl Ssh {
                 info.host_key = Some(digest);
             }
             if extended {
-                let first_string = |blob: &[u8]| Cursor { data: blob }.string().ok().map(<[u8]>::to_vec);
+                fn first_string(blob: &[u8]) -> Option<Vec<u8>> {
+                    Cursor { data: blob }.string().ok().map(<[u8]>::to_vec)
+                }
                 info.host_key_type = first_string(key);
                 info.host_key_signature = signature.and_then(first_string);
-                let largest_field = |blob: &[u8]| {
+                fn largest_field(blob: &[u8]) -> Option<usize> {
                     let mut fields = Cursor { data: blob };
                     fields.string().ok()?;
                     let mut largest = None;
@@ -373,7 +377,7 @@ impl Ssh {
                         largest = largest.max(Some(field.len()));
                     }
                     largest
-                };
+                }
                 info.host_key_bytes = largest_field(key);
                 info.host_key_signature_bytes = signature.and_then(largest_field);
             }

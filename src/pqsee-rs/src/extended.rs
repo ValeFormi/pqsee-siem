@@ -288,6 +288,9 @@ const RSA_SIZED: &str = "RSA sized";
 /// Peers choose SSH names freely; keep the table of unlisted ones bounded.
 const MAX_UNLISTED: usize = 20_000;
 
+/// A DNSSEC algorithm key: (measure, algorithm number, private-algorithm name).
+type DnssecKey = (Measure, u32, Option<String>);
+
 /// Counts for one archive, one day or the whole run.
 #[derive(Default)]
 pub struct Tally<'a> {
@@ -301,7 +304,7 @@ pub struct Tally<'a> {
     /// (measure, grouping, value, post-quantum) → records.
     groups: HashMap<(Measure, Grouping, &'a str, bool), u64>,
     /// (measure, algorithm number, private algorithm) → sightings.
-    dnssec: HashMap<(Measure, u32, Option<String>), DnsAlgorithm>,
+    dnssec: HashMap<DnssecKey, DnsAlgorithm>,
     /// Keep the post-quantum algorithms in use of the records just counted (`recent`).
     track: bool,
     recent: Vec<(Measure, usize)>,
@@ -641,12 +644,11 @@ fn scan_line<'a>(
             });
             tally.count(catalog, Measure::TlsGroup, group.is_some() || curve.is_some(), ids);
             let selected = group.or_else(|| curve.and_then(|t| t.strip_prefix("unknown-")).and_then(|d| d.parse().ok()));
-            if let Some(code) = selected {
-                if resolve.code(Protocol::TlsGroup, code).is_none() && !unlisted::classical_code(Protocol::TlsGroup, code) {
+            if let Some(code) = selected
+                && resolve.code(Protocol::TlsGroup, code).is_none() && !unlisted::classical_code(Protocol::TlsGroup, code) {
                     let sizes = [0, row.server_key_share_bytes.unwrap_or(0)];
                     tally.note(Ident::Code(Protocol::TlsGroup, code), Measure::TlsGroup, sizes);
                 }
-            }
 
             let cipher = set(&row.cipher);
             ids.extend(cipher.and_then(|text| resolve.zeek_code(Protocol::TlsCipher, text)));
@@ -785,11 +787,10 @@ fn scan_line<'a>(
             seen.answers += 1;
             seen.records += row.records.unwrap_or(1);
             seen.largest = seen.largest.max(size.unwrap_or(0));
-            if let Some(zone) = set(&row.zone) {
-                if !seen.zones.contains(zone) {
+            if let Some(zone) = set(&row.zone)
+                && !seen.zones.contains(zone) {
                     seen.zones.insert(zone.to_string());
                 }
-            }
         }
     }
     Ok(())
@@ -1160,7 +1161,7 @@ impl Report<'_> {
             }),
         )?;
 
-        let mut dnssec: Vec<(&(Measure, u32, Option<String>), &DnsAlgorithm)> = self.total.dnssec.iter().collect();
+        let mut dnssec: Vec<(&DnssecKey, &DnsAlgorithm)> = self.total.dnssec.iter().collect();
         dnssec.sort_by(|a, b| a.0.cmp(b.0));
         write_table(
             &directory.join("extended-dnssec.csv"),
@@ -1334,7 +1335,7 @@ impl Report<'_> {
             }
         }
 
-        let mut dnssec: Vec<(&(Measure, u32, Option<String>), &DnsAlgorithm)> =
+        let mut dnssec: Vec<(&DnssecKey, &DnsAlgorithm)> =
             self.total.dnssec.iter().filter(|((m, ..), _)| *m == Measure::DnsSignature).collect();
         if !dnssec.is_empty() {
             dnssec.sort_by(|a, b| b.1.answers.cmp(&a.1.answers).then(a.0.cmp(b.0)));

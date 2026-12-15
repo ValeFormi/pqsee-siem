@@ -11,7 +11,8 @@
 #   scripts/live.sh --duration 120 -i en0
 #   scripts/live.sh --no-traffic         only your own browsing
 #
-# Capture needs root, so pqsee runs with sudo; the requests run as you.
+# Capture needs root, so pqsee runs with sudo. Under `sudo scripts/live.sh`,
+# the build still runs as you, so target/ stays yours.
 # PQSEE_SITES, PQSEE_QUIC_SITES and PQSEE_SSH_HOSTS replace the default
 # targets (space-separated). Each run writes a new local-live-TIME-results
 # folder in the repository root, which .gitignore covers.
@@ -46,7 +47,12 @@ for flag in --live --tui --extended --system-info; do
     case "$given" in *" $flag "*) options=("${options[@]/$flag}") ;; esac
 done
 
-cargo build --locked --release --quiet --manifest-path "$crate/Cargo.toml"
+# Build as the invoking user, not root.
+as_user=()
+if [[ $(id -u) -eq 0 && -n ${SUDO_USER-} && $SUDO_USER != root ]]; then
+    as_user=(sudo -u "$SUDO_USER" env "PATH=$PATH")
+fi
+${as_user[@]+"${as_user[@]}"} cargo build --locked --release --quiet --manifest-path "$crate/Cargo.toml"
 "$bin" --version
 out=$repo/local-live-$(date +%Y%m%d-%H%M%S)-results
 

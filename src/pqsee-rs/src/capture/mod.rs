@@ -22,6 +22,9 @@ pub mod json;
 mod oid_names;
 pub mod pcap;
 mod quic;
+// Verus and ReFlex check these modules as written, so their lints are
+// allowed here instead of rewriting the checked code.
+#[allow(clippy::len_zero)]
 mod quicpn;
 mod quicsalt;
 mod ssh;
@@ -29,13 +32,19 @@ mod tcp;
 mod der;
 mod expandlabel;
 mod dnsheader;
+#[allow(clippy::question_mark)]
 mod dnsname;
+#[allow(clippy::question_mark)]
 mod handshake;
+#[allow(clippy::type_complexity)]
 mod kexinit;
+#[allow(dead_code)]
 mod record;
 mod sshpacket;
+#[allow(clippy::type_complexity)]
 mod tlsbody;
 mod varint;
+#[allow(dead_code, clippy::collapsible_if, clippy::collapsible_match, clippy::chunks_exact_to_as_chunks)]
 mod tls;
 mod udp;
 mod writer;
@@ -272,7 +281,6 @@ impl ConnInfo {
 
 /// State shared by all connections: log output and X.509 deduplication.
 pub(crate) struct Sink {
-    pub zeek: ZeekVersion,
     local: Vec<Network>,
     writer: writer::HourlyWriter,
     /// X509::known_log_certs: (fingerprint, host_cert, client_cert) → first log time.
@@ -550,7 +558,6 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
     let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
     local.extend(options.local_networks.iter().copied());
     let mut sink = Sink {
-        zeek: options.zeek,
         local,
         writer: writer::HourlyWriter::new(output),
         known_certs: HashMap::new(),

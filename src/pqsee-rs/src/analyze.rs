@@ -256,14 +256,13 @@ fn tls_label(value: &Option<Val>, allowed: &Labels) -> Result<Cow<'static, str>,
         return Ok(Cow::Borrowed(label));
     }
     // Zeek represents unrecognized TLS code points as unknown-<uint16>.
-    if let Some(digits) = text.strip_prefix("unknown-") {
-        if (9..=13).contains(&text.len()) && digits.bytes().all(|b| b.is_ascii_digit()) {
+    if let Some(digits) = text.strip_prefix("unknown-")
+        && (9..=13).contains(&text.len()) && digits.bytes().all(|b| b.is_ascii_digit()) {
             let code: u32 = digits.parse().map_err(|_| ScanError)?;
             if code <= 65535 {
                 return Ok(Cow::Owned(format!("unknown-{code}")));
             }
         }
-    }
     Ok(Cow::Borrowed(UNLISTED))
 }
 
