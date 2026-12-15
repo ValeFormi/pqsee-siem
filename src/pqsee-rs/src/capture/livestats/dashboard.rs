@@ -746,7 +746,7 @@ impl Dashboard {
         lines
     }
 
-    fn wire_line(event: &Event, inner: usize) -> Line {
+    fn wire_line(&self, event: &Event, inner: usize) -> Line {
         let field = match event.source {
             Source::TlsKeyShare { quic: true } => "QUIC",
             Source::TlsKeyShare { quic: false } => "TLS",
@@ -766,7 +766,10 @@ impl Dashboard {
             .map(|b| format!("{b:02x}"))
             .collect::<Vec<_>>()
             .join(" ");
-        let left = Line::of(Style::Dim, format!("   {field:<5} {side} ")).add(event.tag.text().0, name);
+        let mut left = Line::of(Style::Dim, format!("   {field:<5} {side} ")).add(event.tag.text().0, name);
+        if let Some(destination) = &event.destination {
+            left = left.add(Style::Info, format!("  {}", self.masked(destination)));
+        }
         fitted(left, inner.saturating_sub(12)).add(Style::Plain, format!(" {hex:<11}"))
     }
 
@@ -851,7 +854,7 @@ impl Dashboard {
             }
             if self.hex {
                 for event in self.sample.wire.iter().filter(|e| e.source.layer() == n).take(extra) {
-                    lines.push(boxed(g, vec![(Self::wire_line(event, inner), inner)]));
+                    lines.push(boxed(g, vec![(self.wire_line(event, inner), inner)]));
                     extra -= 1;
                 }
             }
@@ -1495,6 +1498,45 @@ mod tests {
             assert!(row(&lines, "TLS key exchange").contains("115/139"));
             assert_eq!(row(&lines, "TLS key exchange").find("1/2"), Some(used + 4));
         }
+    }
+
+    #[test]
+    fn quic_key_exchanges_show_their_server_at_once() {
+        let mut stats = stats(true);
+        Arc::get_mut(&mut stats).unwrap().setup.tui = true;
+        let header = [0x11, 0xec, 0x04, 0x60];
+        let share = |uid: &'static str, name: Option<&'static [u8]>, client: bool| {
+            let server = Server { uid, name, address: "2001:db8::1".parse().unwrap(), port: 443, time: 1_700_000_010.5 };
+            let wire = Wire { source: Source::TlsKeyShare { quic: true }, client, algorithm: Named::TlsGroup(0x11ec), name: "test", bytes: &header };
+            stats.wire_to(wire, Some(server));
+        };
+        // The client key share names the server; only the server's choice is an event.
+        share("C1", Some(b"www.example.org"), true);
+        assert!(lock(&stats.counts).pqc_events.is_empty());
+        share("C1", Some(b"www.example.org"), false);
+        share("C2", None, false);
+        let events = |stats: &LiveStats| -> Vec<(i64, String)> {
+            lock(&stats.counts).pqc_events.iter().map(|e| (e.time.unwrap().as_second() - 1_700_000_000, e.destination.clone().unwrap())).collect()
+        };
+        assert_eq!(events(&stats), [(10, "[2001:db8::1]:443".to_string()), (10, "www.example.org:443".to_string())]);
+        assert_eq!(lock(&stats.counts).wire[0].destination.as_deref(), Some("[2001:db8::1]:443"));
+        // The record at the end of the connection adds no second event, and a
+        // QUIC record without a key share event still adds its own.
+        let record = |uid: &str, ts: i64| {
+            stats.record(Kind::Ssl, &format!(r#"{{"ts":{},"uid":"{uid}","curve":"X25519MLKEM768","pqsee.transport":"quic","server_name":"www.example.org","id.resp_p":443}}"#, 1_700_000_000 + ts));
+        };
+        record("C1", 12);
+        record("C2", 13);
+        assert_eq!(events(&stats).len(), 2);
+        record("C3", 14);
+        record("C1", 15);
+        assert_eq!(events(&stats).iter().map(|(t, _)| *t).collect::<Vec<_>>(), [15, 14, 10, 10]);
+        // The panels show the server after the time, and the hexdump row names it.
+        let mut view = Dashboard::new(&stats);
+        view.hex = true;
+        let lines = screen(&view, 100, 40).join("\n");
+        assert!(lines.contains("[2001:db8::1]:443") && lines.contains("www.example.org:443"), "{lines}");
+        assert!(lines.contains("QUIC  server X25519MLKEM768  [2001:db8::1]:443"), "{lines}");
     }
 
     #[test]

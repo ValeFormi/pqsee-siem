@@ -329,6 +329,13 @@ impl Sink {
         }
     }
 
+    /// A handshake field and the server of its connection.
+    pub fn wire_to(&self, wire: livestats::Wire, server: Option<livestats::Server>) {
+        if let Some(live) = &self.live {
+            live.wire_to(wire, server);
+        }
+    }
+
     /// Site::is_local_addr with the private address space counted as local.
     pub fn is_local(&self, address: IpAddr) -> bool {
         let address = match address {

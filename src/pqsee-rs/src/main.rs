@@ -373,6 +373,7 @@ fn main() -> ExitCode {
                         if parsed.ssl + parsed.ssh + parsed.x509 + parsed.dnssec == 0 {
                             eprintln!("Found no SSH, TLS, X.509 or DNSSEC records on {} ({parsed}).", config.interface);
                             if let Some(text) = footer { eprintln!("{text}"); }
+                            print_live_summary();
                             return ExitCode::FAILURE;
                         }
                         eprintln!("Parsed the live capture: {parsed}");
@@ -411,6 +412,7 @@ fn main() -> ExitCode {
                                 plural(captures.len(), "capture")
                             );
                             if let Some(text) = footer { eprintln!("{text}"); }
+                            print_live_summary();
                             return ExitCode::FAILURE;
                         }
                         eprintln!("Parsed {}: {parsed}", plural(captures.len(), "capture"));
@@ -572,6 +574,7 @@ fn main() -> ExitCode {
     if let Some(text) = footer {
         println!("\n{text}");
     }
+    print_live_summary();
     if let Some((exported, share_box, share_email)) = community_csv {
         let files = [exported.report.as_path(), exported.metadata.as_path()];
         if share_box.is_none() && share_email.is_none() {
@@ -587,6 +590,13 @@ fn main() -> ExitCode {
         }
     }
     ExitCode::SUCCESS
+}
+
+/// The table of the live session, if one ran, after everything else it reports.
+fn print_live_summary() {
+    if let Some(table) = capture::livestats::summary() {
+        println!("{table}");
+    }
 }
 
 #[cfg(test)]

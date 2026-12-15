@@ -31,7 +31,7 @@ use super::x509::{self, Certificate};
 use super::zeek_names::{
     ALERTS, CIPHERS, DHE_CIPHERS, DH_ANON_CIPHERS, ECDHE_CIPHERS, ECDH_ANON_CIPHERS, GROUPS, VERSIONS, ZEEK8_UNNAMED,
 };
-use super::livestats::{Source, Wire};
+use super::livestats::{Server, Source, Wire};
 use super::{Ctx, Features, Kind, ZeekVersion};
 use crate::extended::Named;
 
@@ -371,6 +371,19 @@ impl Tls {
             return;
         }
         info.history.push(if is_client { letter.to_ascii_uppercase() } else { letter });
+    }
+
+    /// The server of the connection for the live view: the name the
+    /// ClientHello asked for, else the address, and the port.
+    fn server<'a>(&'a self, ctx: &'a Ctx) -> Option<Server<'a>> {
+        let info = self.info.as_ref()?;
+        Some(Server {
+            uid: &ctx.conn.uid,
+            name: info.server_name.as_deref(),
+            address: ctx.conn.resp_h,
+            port: ctx.conn.resp_p,
+            time: ctx.now,
+        })
     }
 
     /// hook ssl_finishing (files.zeek).
@@ -1205,7 +1218,8 @@ impl Tls {
                         // the live view; the share itself is key material.
                         let offset: usize = sizes[..index].iter().map(|n| 4 + usize::from(*n)).sum();
                         let header = &entries[offset..(offset + 4).min(entries.len())];
-                        ctx.sink.wire(Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(*first)), name: &name, bytes: header });
+                        let wire = Wire { source, client: true, algorithm: Named::TlsGroup(u32::from(*first)), name: &name, bytes: header };
+                        ctx.sink.wire_to(wire, self.server(ctx));
                     }
                     if let Some(extra) = self.extra(ctx).filter(|_| is_client) {
                         extra.client_key_share_bytes = Some(sizes);
@@ -1239,7 +1253,8 @@ impl Tls {
                             // Only the entry header (group and key length); the
                             // share itself is key material and stays unshown.
                             let header = &data[..data.len().min(4)];
-                            ctx.sink.wire(Wire { source, client: false, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: header });
+                            let wire = Wire { source, client: false, algorithm: Named::TlsGroup(u32::from(group)), name: &name, bytes: header };
+                            ctx.sink.wire_to(wire, self.server(ctx));
                         }
                         self.set_session(ctx).curve = Some(zeek_name(zeek, "GROUPS", u32::from(group)));
                         if let Some(extra) = self.extra(ctx) {

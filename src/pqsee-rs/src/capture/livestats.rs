@@ -19,7 +19,7 @@
 //! of key exchanges, so that it can say which ones to upgrade; the `r` key
 //! masks them on screen and in snapshots.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{IsTerminal, Write};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -200,6 +200,27 @@ impl Source {
 /// The header bytes of one handshake field, for the hexdump of the live
 /// view: only bytes that identify an algorithm, never key material or
 /// payload. For a TLS key share that is the group and the key length.
+/// The server of a handshake field, for the fields that the view shows with their server.
+pub(crate) struct Server<'a> {
+    /// The connection, which links the field to the record logged when the connection ends.
+    pub uid: &'a str,
+    /// The server name of the ClientHello, when the client sent one.
+    pub name: Option<&'a [u8]>,
+    pub address: std::net::IpAddr,
+    pub port: u16,
+    /// The time stamp of the packet.
+    pub time: f64,
+}
+
+/// The QUIC connections whose PQC key exchange is already an event, at most this many.
+const MAX_QUIC_EVENTS: usize = 4096;
+
+/// A server as the view shows it: its name, else its address, then the port.
+fn destination(host: String, port: Option<u64>) -> String {
+    let host = if host.contains(':') { format!("[{host}]") } else { host };
+    port.map_or(host.clone(), |port| format!("{host}:{port}"))
+}
+
 pub(crate) struct Wire<'a> {
     pub source: Source,
     /// True for a field that the client sent.
@@ -250,6 +271,8 @@ struct Event {
     length: usize,
     /// Header bytes that identify the algorithm; never key material or payload.
     bytes: Vec<u8>,
+    /// The server of a QUIC key share.
+    destination: Option<String>,
 }
 
 impl Event {
@@ -567,6 +590,9 @@ struct Counts {
     wire: VecDeque<Event>,
     // One event for each catalog match in use. Names refer to the built-in catalog.
     pqc_events: VecDeque<PqcEvent>,
+    /// The QUIC connections whose PQC key exchange is an event already, by
+    /// uid, so that their record at the end of the connection adds no second one.
+    quic_events: HashSet<String>,
     /// Key exchanges by server: (records, sequence number of the latest).
     targets: HashMap<TargetKey, (u64, u64)>,
     sequence: u64,
@@ -649,6 +675,18 @@ pub struct LiveStats {
     capture_clock: AtomicU64,
     traffic: Mutex<Traffic>,
     counts: Mutex<Counts>,
+    /// Seconds from the start to the end of the view, as the bits of an `f64`; 0 while it runs.
+    ended: AtomicU64,
+}
+
+/// The view of the last live session, for its summary after the reports.
+static LAST: Mutex<Option<Arc<LiveStats>>> = Mutex::new(None);
+
+/// A short table of the last live session or replay, at most once: the
+/// capture, then each measure with records, its PQC share and its top algorithm.
+pub fn summary() -> Option<String> {
+    let stats = lock(&LAST).take()?;
+    Some(stats.summary_table(utf8()).join("\n"))
 }
 
 /// What the live view has on the screen. One lock covers every write, so a
@@ -977,6 +1015,7 @@ impl LiveStats {
             capture_clock: AtomicU64::new(0f64.to_bits()),
             traffic: Mutex::new(Traffic::default()),
             counts: Mutex::new(Counts::default()),
+            ended: AtomicU64::new(0),
         })
     }
 
@@ -1023,19 +1062,18 @@ impl LiveStats {
         counts.records += 1;
         let found = counts.tally.record(proto, line.as_bytes());
         // The server: its TLS name, else its address and port.
-        let destination = || {
-            let port = number("id.resp_p");
-            let host = text("server_name").or_else(|| text("id.resp_h"))?;
-            let host = if host.contains(':') { format!("[{host}]") } else { host };
-            Some(port.map_or(host.clone(), |port| format!("{host}:{port}")))
-        };
+        let destination = || Some(destination(text("server_name").or_else(|| text("id.resp_h"))?, number("id.resp_p")));
+        // A QUIC key exchange is an event when the server key share shows it.
+        let shown = kind == Kind::Ssl
+            && text("pqsee.transport").as_deref() == Some("quic")
+            && text("uid").is_some_and(|uid| counts.quic_events.remove(&uid));
         if self.setup.tui && !found.is_empty() {
             // Use the original log time even when a replay is accelerated.
             let time = row.get("ts").and_then(|v| v.as_f64()).and_then(|ts| jiff::Timestamp::from_second(ts.floor() as i64).ok());
             let destination = destination();
-            for (i, &(_, name)) in found.iter().enumerate() {
+            for (i, &(measure, name)) in found.iter().enumerate() {
                 // A certificate can use the same algorithm for its key and signature.
-                if !found[..i].iter().any(|&(_, previous)| previous == name) {
+                if !(shown && measure == Measure::TlsGroup) && !found[..i].iter().any(|&(_, previous)| previous == name) {
                     counts.event(PqcEvent { time, name, destination: destination.clone() });
                 }
             }
@@ -1096,6 +1134,13 @@ impl LiveStats {
 
     /// Keeps the header bytes of one handshake field for the hexdump.
     pub(crate) fn wire(&self, wire: Wire) {
+        self.wire_to(wire, None);
+    }
+
+    /// A handshake field with its server. The record of a QUIC connection
+    /// comes when the connection ends, so a PQC key exchange that a QUIC
+    /// server key share shows is an event at once, with the server.
+    pub(crate) fn wire_to(&self, wire: Wire, server: Option<Server>) {
         let seconds = self.seconds() as u64;
         let mut counts = lock(&self.counts);
         let pqc = match (wire.source, wire.client, &wire.algorithm) {
@@ -1110,6 +1155,20 @@ impl LiveStats {
             }
             (None, _) => (Tag::of(wire.name), printable(wire.name)),
         };
+        let destination = server.as_ref().map(|server| {
+            let host = server.name.map(|name| printable(&String::from_utf8_lossy(name)));
+            destination(host.unwrap_or_else(|| server.address.to_string()), Some(u64::from(server.port)))
+        });
+        if let (Some(server), Some(name), Source::TlsKeyShare { quic: true }, false) = (&server, pqc, wire.source, wire.client)
+            && self.setup.tui
+        {
+            if counts.quic_events.len() >= MAX_QUIC_EVENTS {
+                counts.quic_events.clear();
+            }
+            counts.quic_events.insert(server.uid.to_string());
+            let time = jiff::Timestamp::from_second(server.time.floor() as i64).ok();
+            counts.event(PqcEvent { time, name, destination: destination.clone() });
+        }
         if wire.source == (Source::TlsKeyShare { quic: true }) {
             let side = usize::from(wire.client);
             counts.quic[side].0 += u64::from(tag == Tag::Pqc);
@@ -1138,7 +1197,7 @@ impl LiveStats {
             Source::TlsKeyShare { .. } => (wire.bytes.len(), wire.bytes),
             _ => (wire.bytes.len(), &wire.bytes[..wire.bytes.len().min(WIRE_BYTES)]),
         };
-        counts.wire.push_front(Event { seconds, source: wire.source, client: wire.client, tag, name, length, bytes: shown.to_vec() });
+        counts.wire.push_front(Event { seconds, source: wire.source, client: wire.client, tag, name, length, bytes: shown.to_vec(), destination });
     }
 
     /// Whether the view has the line: some lines need the extended logs.
@@ -1349,7 +1408,8 @@ impl LiveStats {
                     .add(Style::Bold, event.caption())
                     .add(style, format!("  {tag}"))
                     .add(if event.tag == Tag::Pqc { Style::Good } else { Style::Plain }, format!(" {}", event.name))
-                    .add(Style::Dim, format!("  {}", plural(event.length as u64, "byte"))),
+                    .add(Style::Dim, format!("  {}", plural(event.length as u64, "byte")))
+                    .add(Style::Info, event.destination.as_ref().map(|d| format!("  {d}")).unwrap_or_default()),
             );
             panel.extend(dump);
         }
@@ -1405,6 +1465,88 @@ impl LiveStats {
             .collect()
     }
 
+    /// The summary table of the session. Records that arrive after the view
+    /// ends, such as QUIC connections that close with the capture, count too.
+    fn summary_table(&self, utf8: bool) -> Vec<String> {
+        let counts = lock(&self.counts);
+        let traffic = lock(&self.traffic);
+        let c = &traffic.counters;
+        let ended = f64::from_bits(self.ended.load(Ordering::Relaxed));
+        let seconds = if ended > 0.0 { ended } else { self.seconds() };
+        let source = if self.setup.replay.is_some() { format!("replay of {}", self.setup.interface) } else { self.setup.interface.clone() };
+        let dot = if utf8 { " · " } else { ", " };
+        let title = format!(
+            "PQSee live session summary: {source}{dot}{}{dot}{}{dot}{}{dot}{} TCP and {} QUIC connections",
+            clock(seconds as u64),
+            plural(c.packets, "packet"),
+            bytes_text(c.bytes),
+            grouped(traffic.tcp_connections),
+            grouped(traffic.quic_connections),
+        );
+        let mut rows: Vec<[String; 4]> = Vec::new();
+        for row in LAYERS.iter().flat_map(|(_, _, rows)| rows.iter().copied()) {
+            if matches!(row, Row::Sessions) || !self.has(row) {
+                continue;
+            }
+            let Some(Observation { title, used, names, .. }) = self.observation(row, &counts) else { continue };
+            if used.1 == 0 {
+                continue;
+            }
+            // The PQC algorithm in use, else the classical one that PQC should replace.
+            let top = names
+                .iter()
+                .find(|(_, _, tag)| *tag == Tag::Pqc)
+                .or_else(|| names.first())
+                .map(|(name, n, tag)| format!("{} {name} {}", tag.text().1, grouped(*n)))
+                .unwrap_or_default();
+            rows.push([title.to_string(), format!("{}/{}", grouped(used.0), grouped(used.1)), share(used.0, used.1), top]);
+        }
+        // By now every connection has its record, QUIC ones included, so the
+        // records alone are the total; the key shares would count QUIC twice.
+        let (unique, pqc) = counts.tally.pqc_totals();
+        let all = counts.records;
+        let total = ["All records".to_string(), format!("{}/{}", grouped(pqc), grouped(all)), share(pqc, all),
+                     format!("{unique} unique PQC {}", if unique == 1 { "identifier" } else { "identifiers" })];
+        let header = ["Measure", "PQC/all", "Share", "Top algorithm in use"].map(str::to_string);
+        let mut widths = [0; 4];
+        for cells in rows.iter().chain([&header, &total]) {
+            for (width, cell) in widths.iter_mut().zip(cells) {
+                *width = (*width).max(cell.chars().count());
+            }
+        }
+        // A session without records says so across the four columns.
+        let empty = "No TLS, QUIC, SSH, X.509 or DNSSEC record named an algorithm";
+        let inner = |widths: &[usize; 4]| widths.iter().sum::<usize>() + 9;
+        if rows.is_empty() {
+            widths[3] += empty.len().saturating_sub(inner(&widths));
+        }
+        let [h, v, tl, tm, tr, ml, mm, mr, bl, bm, br] =
+            if utf8 { ["─", "│", "┌", "┬", "┐", "├", "┼", "┤", "└", "┴", "┘"] } else { ["-", "|", "+", "+", "+", "+", "+", "+", "+", "+", "+"] };
+        let rule = |left: &str, middle: &str, right: &str| {
+            let parts: Vec<String> = widths.iter().map(|w| h.repeat(w + 2)).collect();
+            format!("{left}{}{right}", parts.join(middle))
+        };
+        let line = |cells: &[String; 4]| {
+            let parts: Vec<String> = cells
+                .iter()
+                .zip(widths)
+                .enumerate()
+                .map(|(i, (cell, w))| if i == 1 || i == 2 { format!(" {cell:>w$} ") } else { format!(" {cell:<w$} ") })
+                .collect();
+            format!("{v}{}{v}", parts.join(v))
+        };
+        let mut lines = vec![String::new(), title, rule(tl, tm, tr), line(&header), rule(ml, mm, mr)];
+        if rows.is_empty() {
+            let w = inner(&widths);
+            lines.push(format!("{v} {empty:<w$} {v}"));
+        }
+        lines.extend(rows.iter().map(line));
+        lines.push(rule(ml, mm, mr));
+        lines.push(line(&total));
+        lines.push(rule(bl, bm, br));
+        lines
+    }
+
     /// One line for a log file: the clock, the packets, and each measure that has records.
     pub fn line(&self) -> String {
         let counts = lock(&self.counts);
@@ -1421,6 +1563,7 @@ impl LiveStats {
 
 /// The display thread. Dropping it stops the thread and ends the live view.
 pub struct Display {
+    stats: Arc<LiveStats>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
     /// Full-screen mode was entered and must be left on drop.
@@ -1447,6 +1590,8 @@ impl Display {
             eprint!("\x1b[?1049h\x1b[?25l");
             raw = Some(tui::RawMode::enter());
         }
+        *lock(&LAST) = Some(Arc::clone(&stats));
+        let view = Arc::clone(&stats);
         *lock(&SCREEN) = Screen { stats: Some(Arc::clone(&stats)), terminal, color, alt: tui_active, drawn: 0, last: String::new() };
         let keys = tui_active.then(tui::spawn_keys);
         let stop = Arc::new(AtomicBool::new(false));
@@ -1470,12 +1615,13 @@ impl Display {
                 }
             }
         });
-        Display { stop, thread: Some(thread), alt: tui_active, _raw: raw }
+        Display { stats: view, stop, thread: Some(thread), alt: tui_active, _raw: raw }
     }
 }
 
 impl Drop for Display {
     fn drop(&mut self) {
+        self.stats.ended.store(self.stats.seconds().to_bits(), Ordering::Relaxed);
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
@@ -1699,6 +1845,30 @@ mod tests {
             assert!(row.starts_with("PQC offered 105/109") && row.contains("0/21") && row.contains("[classical]"), "{row}");
             assert!(!row.contains('▶') && !row.contains("->"));
         }
+    }
+
+    #[test]
+    fn the_session_ends_with_a_table_of_its_measures() {
+        let stats = stats(true);
+        fill(&stats);
+        for utf8 in [true, false] {
+            let lines = stats.summary_table(utf8);
+            assert!(lines[1].starts_with("PQSee live session summary: test0"), "{lines:#?}");
+            let table = &lines[2..];
+            // Every row of the table has the same width, and the totals come last.
+            assert!(table.iter().all(|line| line.chars().count() == table[0].chars().count()), "{lines:#?}");
+            assert!(table[1].contains("Measure") && table[1].contains("PQC/all") && table[1].contains("Top algorithm in use"));
+            assert!(table[table.len() - 2].contains("All records"), "{lines:#?}");
+            let tls = table.iter().find(|line| line.contains("TLS key exchange")).unwrap();
+            assert!(tls.contains("[pqc] X25519MLKEM768"), "{tls}");
+            // Measures without records stay out.
+            assert!(!table.iter().any(|line| line.contains("TLS 1.2 signature")), "{lines:#?}");
+            assert_eq!(lines.iter().all(|line| line.is_ascii()), !utf8, "{lines:#?}");
+        }
+        // The summary of the last session prints once.
+        *lock(&LAST) = Some(Arc::clone(&stats));
+        assert!(summary().is_some_and(|table| table.contains("All records")));
+        assert!(summary().is_none());
     }
 
     #[test]
