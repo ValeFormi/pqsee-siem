@@ -41,14 +41,23 @@ No existing Zeek deployment is required to get started.
 
 ## What PQSee Measures
 
-PQSee identifies post-quantum and hybrid cryptographic algorithms across multiple protocols and cryptographic functions.
 
-| Measurement | Zeek Log | Fields |
-|---|---|---|
-| TLS key exchange | `ssl.log` | `curve` |
-| X.509 certificate keys and signatures | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` |
-| SSH key exchange and server host keys | `ssh.log` | `kex_alg`, `host_key_alg` |
-| DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` |
+PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia.
+
+<details>
+<summary><strong>Sovereign PQC</strong></summary>
+
+In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
+
+</details>
+
+| Measurement | Log | Fields | Examples |
+| --- | --- | --- | --- |
+| TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
+| TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
+| SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
+| DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
+
  
 - **[Live dashboard](src/getting-started/README.md#2-live-capture)** — Distinguish algorithms offered by clients from those actually negotiated.
 - **[CSV reports](src/getting-started/DETAILS.md#7-output-files)** — Track daily PQC adoption counts and percentages over time.
@@ -67,22 +76,6 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **SLH-DSA (formerly SPHINCS+)**, for signatures. NIST standard FIPS 205. 
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
-## What PQSee Looks For
-PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia.
-
-<details>
-<summary><strong>Sovereign PQC</strong></summary>
-
-In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
-
-</details>
-
-| Measurement | Log | Fields | Examples |
-| --- | --- | --- | --- |
-| TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
-| TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
-| SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
-| DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
 
 ## Getting started
 
