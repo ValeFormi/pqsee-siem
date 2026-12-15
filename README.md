@@ -20,7 +20,7 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** measures the amount of post-quantum cryptography (PQC) in TLS, DNS, X.509, and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often. 
+**PQSee** measures the amount of post-quantum cryptography (PQC) in TLS, DNSSEC, X.509, and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often.
 
 - **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#2-live-capture) separates client offers from the algorithms peers use.
 - **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
@@ -46,7 +46,7 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 ## What PQSee Looks For
-PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia. In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies South Korea’s SMAUG-T for key exchange and HAETAE for signatures. 
+PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia. In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
 
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
