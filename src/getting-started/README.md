@@ -184,6 +184,8 @@ The **TLS 1.2 signature** row ends with 9/14 offered and 0/5 in use. Nine of 14 
 
 ### Read the printed live view
 
+For printed updates, remove `--tui` from the [live capture command](#2-live-capture) and keep `--live`.
+
 The **PQC records** counter counts each log record that uses PQC once, even if several fields match. **Unique PQC identifiers used** counts distinct post-quantum and hybrid catalog entries. TLS and QUIC server key shares appear immediately, so an identifier can appear before the connection produces a log record. Client offers alone do not count.
 
 The count excludes 29 classical identifiers from the catalog of 336. A hundred connections using the same `X25519MLKEM768` group contribute just one of the 307 possible PQC identifiers.
@@ -198,7 +200,7 @@ For the full view with the footer, use a terminal at least 110 columns wide and 
 
 `--community-pqc-adoption` saves a 28-column CSV with PQC and classical algorithm counts. You can share a report with a GitHub account. No fork or Git installation is required.
 
-Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5), then captures 30 seconds on the default interface. The printed live view keeps the consent prompt readable.
+Start in an empty, writable folder. The command downloads and verifies [PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5), then captures 30 seconds on the default interface. This command uses the printed live view. Leave out `--tui` so you can answer the sharing prompt after capture.
 
 If the capture contains TLS, SSH or X.509 records, PQSee asks [IPinfo](https://ipinfo.io/) for your approximate city, state or region, and country. IPinfo sees your public IP. PQSee saves the location, OS family, version, duration and aggregate counts locally. The CSV excludes IP addresses and raw packets. **Nothing is submitted automatically.**
 

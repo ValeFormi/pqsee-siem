@@ -9,7 +9,7 @@
 #   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
 #   live ...           install, then open the live dashboard on the default
 #                      interface for 30 seconds (needs sudo)
-#   community ...      like live, then save a community adoption report
+#   community ...      print live updates for 30 seconds, then review a report
 #
 # Extra ARGS go to pqsee, for example `live --duration 120`.
 # Everything runs inside main, so a partial download runs nothing.
@@ -75,7 +75,7 @@ capture() {
         runner=(sudo)
     fi
     if { : </dev/tty; } 2>/dev/null; then
-        if [[ $view == tui ]]; then
+        if [[ $view == tui && " $* " != *" --tui "* ]]; then
             set -- "$@" --tui
         fi
         ${runner[@]+"${runner[@]}"} ./pqsee "$@" </dev/tty
@@ -122,7 +122,7 @@ main() {
 
     case "$mode" in
         install)
-            echo "Installed ./pqsee. Next: ./pqsee analyze PATH, or sudo ./pqsee analyze -i auto --live --tui"
+            echo "Installed ./pqsee. Next: ./pqsee analyze PATH --summary, or sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 30"
             ;;
         sample)
             download pqsee-sample.zip

@@ -81,10 +81,10 @@ cargo build --release --locked --manifest-path src/pqsee-rs/Cargo.toml
 For live capture, open **Command Prompt or PowerShell as Administrator** in the folder containing `pqsee.exe`. For the source build above, that folder is `pqsee\src\pqsee-rs\target\release`.
 
 ```cmd
-.\pqsee.exe analyze -i auto --live --extended --system-info --duration 30
+.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30
 ```
 
-Omit `--system-info` when using the 0.2.1 release. Visit a new HTTPS site while the display updates. The timer or Ctrl+C ends the capture and PQSee writes the report in the current directory. Omit `--duration 30` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
+Visit a new HTTPS site while the dashboard runs. Press `q` to finish early or wait 30 seconds for PQSee to write the report in the current directory. For printed updates, omit `--tui`. Omit `--duration 30` for an open-ended run. To select an adapter yourself, run `netsh interface show interface` and replace `-i auto` with a name such as `-i "Wi-Fi"` or `-i Ethernet`.
 
 PQSee starts the built-in `pktmon.exe` for the selected adapter and reads its binary events through Event Tracing for Windows (ETW). We tested Wi-Fi on Windows 11. This requires a version of Packet Monitor that supports `pktmon list --json` and real-time capture. It does not require PowerShell, WSL, or Npcap. Packet Monitor captures host traffic without enabling promiscuous mode. The loopback example below is for Linux and macOS.
 

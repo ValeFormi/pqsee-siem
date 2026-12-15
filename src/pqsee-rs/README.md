@@ -37,13 +37,13 @@ The Windows command works in Command Prompt and PowerShell. Live capture needs `
 
 ## Interactive dashboard
 
-Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal, or `pqsee analyze -i auto --live --tui --extended` with capture privileges to watch live traffic. The [dashboard](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#interactive-dashboard) reads top to bottom: the PQC share over time, a table of the four TCP/IP layers with client offers, PQC in use and the top PQC algorithm, then recent PQC events and the catalog identifiers seen. Use the arrow keys to move through the rows, `d` to list a row's algorithms, `?` for every key and `q` to finish.
+Run `pqsee analyze capture.pcap --live --tui --extended` to replay a recording in an 80×24 terminal, or `pqsee analyze -i auto --live --tui --extended --system-info --duration 30` with capture privileges to watch live traffic for 30 seconds. The [dashboard](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md#interactive-dashboard) reads top to bottom: the PQC share over time, a table of the four TCP/IP layers with client offers, PQC in use and the top PQC algorithm, then recent PQC events and the catalog identifiers seen. Use the arrow keys to move through the rows, `d` to list a row's algorithms, `?` for every key and `q` to finish.
 
 ![PQSee 0.3.3 dashboard during a 30-second loopback capture](https://raw.githubusercontent.com/ncsa/pqsee/main/src/getting-started/demo/live-en0.svg)
 
 ## Optional community reports
 
-[PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5) writes a 28-column community CSV with [counts and percentages for each recognized algorithm](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption#algorithm-details). With capture privileges, run `pqsee analyze -i auto --live --duration 30 --community-pqc-adoption`. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV also includes city, region, country, OS family, PQSee version, duration and aggregate counts. It excludes IP addresses and raw packets.
+[PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5) writes a 28-column community CSV with [counts and percentages for each recognized algorithm](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption#algorithm-details). With capture privileges, run `pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption`. This command prints live updates and leaves the terminal ready for the sharing prompt. PQSee uses system curl to ask IPinfo for your approximate location. IPinfo sees your public IP. The CSV also includes city, region, country, OS family, PQSee version, duration and aggregate counts. It excludes IP addresses and raw packets.
 
 Review the CSV and press Enter to keep it local. Choosing `y` opens a prefilled GitHub issue and sends the CSV in the URL. Creating the issue makes it public. See the [submission guide](https://github.com/ncsa/pqsee/tree/main/community-pqc-adoption) for SSH and pull request options.
 
@@ -61,7 +61,7 @@ pqsee --version
 
 The program is the single file `target/release/pqsee`. Copy it to any directory on your `PATH`.
 
-`pqsee` builds on Linux, macOS, and Windows. For live capture on Windows, run `pqsee analyze -i auto --live --extended --system-info --duration 30` in an Administrator Command Prompt. Both `analyze` and `capture` support `-i auto` on all three systems. This chooses the default IPv4 interface or falls back to IPv6. To select a Windows adapter manually, use `netsh interface show interface` and specify its name with `-i`. [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
+`pqsee` builds on Linux, macOS, and Windows. For live capture on Windows, run `pqsee analyze -i auto --live --tui --extended --system-info --duration 30` in an Administrator Command Prompt. Both `analyze` and `capture` support `-i auto` on all three systems. This chooses the default IPv4 interface or falls back to IPv6. To select a Windows adapter manually, use `netsh interface show interface` and specify its name with `-i`. [PQSee in detail](https://github.com/ncsa/pqsee/blob/main/src/getting-started/DETAILS.md#install-pqsee-on-linux-macos-or-windows) has the steps for each system.
 
 A sensor often has no development tools. For such a host, build a static Linux binary on another Linux machine and copy the file to the sensor.
 

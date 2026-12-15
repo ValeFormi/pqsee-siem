@@ -10,7 +10,7 @@ rem   sample             install, then analyze the bundled synthetic Zeek logs
 rem   analyze PATH ...   install, then analyze Zeek logs or a capture at PATH
 rem   live ...           install, then open the live dashboard on the default
 rem                      interface for 30 seconds (needs Administrator)
-rem   community ...      like live, then save a community adoption report
+rem   community ...      print live updates for 30 seconds, then review a report
 rem
 rem Extra ARGS go to pqsee, for example "live --duration 120".
 setlocal EnableExtensions DisableDelayedExpansion
@@ -45,7 +45,7 @@ move /y "%stage%\%asset%" pqsee.exe >nul || goto fail
 goto %mode%
 
 :install
-echo Installed pqsee.exe. Next: .\pqsee.exe analyze PATH, or as Administrator .\pqsee.exe analyze -i auto --live --tui
+echo Installed pqsee.exe. Next: .\pqsee.exe analyze PATH --summary, or as Administrator .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30
 goto done
 
 :sample

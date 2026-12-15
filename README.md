@@ -1,6 +1,6 @@
 <h1 align="center">
-  <img src="assets/logo.png" width="56" height="56" alt="" align="absmiddle">
-  <span id="pqsee">PQSee</span><br>
+  <a id="pqsee" name="pqsee" href="#pqsee"><img src="assets/logo.png" width="56" height="56" alt="PQSee logo" align="absmiddle"></a>
+  PQSee<br>
   Measure PQC adoption on your network
 </h1>
 
@@ -149,7 +149,25 @@ If PQSee is already installed, run `sudo ./pqsee analyze -i auto --live --tui --
 <details>
 <summary><strong>4. Creating an adoption report and comparing it with published rates</strong></summary>
 
-PQSee adds [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details) to [optional community reports](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional). The optional flag looks up your approximate location through IPinfo. You review the CSV before opening a public GitHub issue.
+The [community report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) command captures 30 seconds on the default interface and prints live updates. It leaves out `--tui` so you can review the CSV and answer the sharing prompt after capture.
+
+PQSee asks [IPinfo](https://ipinfo.io/) for your approximate location. IPinfo sees your public IP. The CSV includes the location and [algorithm names, counts and percentages](community-pqc-adoption/README.md#algorithm-details).
+
+**macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
+
+<!-- pqsee:community -->
+```sh
+base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(uname -s)-$(uname -m); curl -fsSLO "$base/$bin" && curl -fsSL "$base/SHA256SUMS" | grep -F "  $bin" | shasum -a 256 -c - && chmod +x "$bin" && mv -f "$bin" ./pqsee && sudo ./pqsee analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption
+```
+
+**Windows CMD or PowerShell** (open it **as Administrator**)
+
+<!-- pqsee:community -->
+```cmd
+cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption"
+```
+
+Press **Enter** to keep the report local. Choosing **y** opens a prefilled GitHub issue and sends the CSV to GitHub in the URL. Creating the issue makes the report public.
 
 Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9-published-baselines-for-comparison) using the same protocol, time period, and denominator. For the NCSA OpenSSH comparison, use the SSH `hybrid_key_exchange` row in [daily-adoption.csv](src/getting-started/DETAILS.md#daily-adoptioncsv) and calculate `100 × pqc_records / log_records_in_scope`. The sample gives 50% (2 of 4). Use your own traffic to measure adoption at your site.
 

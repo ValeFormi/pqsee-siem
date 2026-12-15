@@ -32,6 +32,32 @@ class ReleaseDocsTest(unittest.TestCase):
         )
         self.assertEqual(run.returncode == 0, success, run.stdout + run.stderr)
 
+    def test_commands_match_by_mode_and_platform(self):
+        block = re.compile(r"<!-- pqsee:(\w+) -->\n```(sh|cmd)\n([^\n]+)")
+        live = "analyze -i auto --live --tui --extended --system-info --duration 30"
+        community = "analyze -i auto --live --extended --system-info --duration 30 --community-pqc-adoption"
+        for version in (None, "9.87.65"):
+            if version:
+                self.bump(version)
+            examples = {}
+            for doc in self.root.rglob("*.md"):
+                for mode, shell, line in block.findall(doc.read_text(encoding="utf-8")):
+                    key = (mode, shell)
+                    self.assertEqual(examples.setdefault(key, line), line, f"{doc}: {key}")
+            for shell in ("sh", "cmd"):
+                for mode in ("install", "sample", "analyze", "replay", "live", "community"):
+                    self.assertIn((mode, shell), examples)
+                for mode, args in (("live", live), ("community", community)):
+                    line = examples[mode, shell].removesuffix('"')
+                    if "/install." in line:
+                        self.assertTrue(line.endswith(f" {mode} --duration 30"), line)
+                    else:
+                        exe = "sudo ./pqsee" if shell == "sh" else r".\pqsee.exe"
+                        self.assertTrue(line.endswith(f" && {exe} {args}"), line)
+            crate = (self.root / "src/pqsee-rs/README.md").read_text(encoding="utf-8")
+            self.assertIn(f"`pqsee {live}`", crate)
+            self.assertIn(f"`pqsee {community}`", crate)
+
     def test_bump_and_repeat(self):
         guide = self.root / "src/getting-started/README.md"
         historical = "![PQSee 0.1.2 dashboard](old.svg)\nCertificate OID `2.16.840.1.101.3.4.3.17`"

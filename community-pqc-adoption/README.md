@@ -4,7 +4,7 @@ Share one live observation through a GitHub issue. You only need a GitHub accoun
 
 ## Submit a report
 
-1. Follow [Getting Started](../src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) to generate a report. Use ordinary traffic on a network you control. Leave out replays, synthetic tests and overlapping captures.
+1. Follow [Getting Started](../src/getting-started/README.md#share-a-community-pqc-adoption-report-optional) to generate a report. The command uses `--live` without `--tui` so you can answer the sharing prompt after capture. Use ordinary traffic on a network you control. Leave out replays, synthetic tests and overlapping captures.
 2. Review the entire `community-pqc-adoption-<id>.csv` in your results folder. A public contribution associates your GitHub account with the location and counts. Closed issues and pull requests remain public. If anything is sensitive, keep the file local.
 3. Choose **y** to open the prefilled GitHub issue or **p** to print a link for another device. Press **Enter** to keep the report local. The link contains the CSV. Opening it sends the data to GitHub and may leave it in browser history.
 4. Review the title and CSV, then select **Create issue**. The workflow checks the report, adds it to [submissions](submissions/) and closes the issue. An identical report closes without a second commit. Invalid reports stay open for review.
