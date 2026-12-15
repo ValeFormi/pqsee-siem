@@ -94,7 +94,9 @@ pub fn share_box(url: &str, files: &[&Path]) {
         println!("  {}", file.display());
     }
     println!("{url}");
-    open(url);
+    if !launch(url) {
+        eprintln!("Could not launch the browser. Open the Box link above in your browser.");
+    }
     if let Some(folder) = files.first().and_then(|file| file.parent()) {
         reveal(folder);
     }
@@ -104,27 +106,35 @@ pub fn share_box(url: &str, files: &[&Path]) {
 pub fn share_email(address: &str, csv: &str, metadata: &str, files: &[&Path]) {
     let url = mailto(address, csv, metadata, files);
     println!("\nOpening an email draft to {address}. Review it, then send it from your mail app.");
-    if !url.contains("%60%60%60csv") {
-        println!("The report is too long for the draft body. Attach these files:");
+    let attach = |why: &str| {
+        println!("{why} Attach these files:");
         for file in files {
             println!("  {}", file.display());
         }
+    };
+    if !url.contains("%60%60%60csv") {
+        attach("The report is too long for the draft body.");
     }
-    open(&url);
+    if !launch(&url) {
+        attach(&format!("Could not open a mail app. Email {address} yourself."));
+    }
 }
 
 /// Show a folder in the file manager.
 fn reveal(folder: &Path) {
-    if let Some(folder) = folder.to_str() {
-        launch(folder, "Could not open the folder. Find the files at the printed paths.");
+    if folder.to_str().is_some_and(|folder| !launch(folder)) {
+        eprintln!("Could not open the folder. Find the files at the printed paths.");
     }
 }
 
 pub fn open(url: &str) {
-    launch(url, "Could not launch the browser. Open the printed link on a device signed in to GitHub.");
+    if !launch(url) {
+        eprintln!("Could not launch the browser. Open the printed link on a device signed in to GitHub.");
+    }
 }
 
-fn launch(url: &str, failure: &str) {
+/// Open a link or folder with the desktop handler. False if nothing opened it.
+fn launch(url: &str) -> bool {
     // Pass the URL as a single argument, without a shell. Always leave a copyable link.
     #[cfg(target_os = "macos")]
     let mut browser = Command::new("open");
@@ -150,8 +160,7 @@ fn launch(url: &str, failure: &str) {
             .and_then(|v| v.parse::<u32>().ok())
             .filter(|&v| v > 0)
         else {
-            eprintln!("Open the printed link in your regular browser.");
-            return;
+            return false;
         };
         let mut user = Command::new("/usr/bin/sudo");
         user.args(["-n", "-u", &format!("#{uid}"), "--"])
@@ -159,9 +168,8 @@ fn launch(url: &str, failure: &str) {
             .args(browser.get_args());
         browser = user;
     }
-    if !browser.arg(url).status().is_ok_and(|s| s.success()) {
-        eprintln!("{failure}");
-    }
+    // The handler's own errors, such as xdg-open trying text browsers, are noise here.
+    browser.arg(url).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success())
 }
 
 #[test]

@@ -1,3 +1,29 @@
+# PQSee 0.3.9
+
+## Clearer messages when sharing cannot open an app
+
+- `--share-box` now says to open the Box link in your browser when no browser starts. Before, it pointed to GitHub.
+- `--share-email` lists the address and both files to attach when no mail app opens, such as over SSH or on a server.
+- PQSee no longer prints the opener's own errors, such as the text browsers that `xdg-open` tries on a headless Linux system.
+
+Tested on Rocky Linux 9.9 over Ethernet and Windows 11 over Wi-Fi: both reports and their metadata pass the community validator.
+
+[Community reporting guide](https://github.com/ncsa/pqsee/blob/v0.3.9/community-pqc-adoption/README.md#share-by-box-or-email) · [PQSee 0.3.9 on crates.io](https://crates.io/crates/pqsee/0.3.9)
+
+## Download PQSee 0.3.9
+
+Choose one executable for your system. WSL 2 uses the Linux build. No Rust, Python, Zeek, or extra capture driver is required to run the binary.
+
+| System | Processor | Download |
+|---|---|---|
+| Windows | Intel or AMD 64-bit | [pqsee.exe](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-0.3.9-Windows-x86_64.exe) |
+| macOS | Apple silicon | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-0.3.9-Darwin-arm64) |
+| macOS | Intel | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-0.3.9-Darwin-x86_64) |
+| Linux and WSL 2 | Intel or AMD 64-bit | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-0.3.9-Linux-x86_64) |
+| Linux and WSL 2 | ARM64 | [pqsee](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-0.3.9-Linux-aarch64) |
+
+[SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS) · [Sample Zeek logs](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-0.3.9-sample.zip) · [Source ZIP](https://github.com/ncsa/pqsee/releases/download/v0.3.9/pqsee-source.zip) · [Installers: install.sh](https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh) · [install.cmd](https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd) · [Getting Started](https://github.com/ncsa/pqsee/blob/main/src/getting-started/README.md)
+
 # PQSee 0.3.8
 
 ## Network and system details in community reports
