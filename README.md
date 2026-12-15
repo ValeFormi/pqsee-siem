@@ -29,6 +29,7 @@ Organizations can use it to build a cryptographic inventory, set a baseline befo
 
 <p align="center">
   <img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC.">
+    <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"> Webminar Registration: Dec 17th, 12:00 CT</a>
 </p>
 
 
