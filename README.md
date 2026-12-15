@@ -56,11 +56,7 @@ PQSee identifies post-quantum and hybrid cryptographic algorithms across multipl
 
 ## Understanding PQSee's Results
 
-PQSee measures cryptographic activity visible in the traffic or logs provided. Results depend on the monitoring location, observation period and available protocol metadata.
-
 Support for a post-quantum algorithm does not necessarily mean it was negotiated. Similarly, the use of post-quantum key exchange does not establish that certificate signatures or other components of a connection are quantum-resistant.
-
-PQSee provides a network-level view of PQC adoption as one component of a broader cryptographic inventory and migration assessment.
 
 
  [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
