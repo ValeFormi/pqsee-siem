@@ -20,14 +20,19 @@
   <a href="src/getting-started/DETAILS.md">Documentation</a>
 </p>
 
-**PQSee** measures how often TLS and SSH connections use post-quantum cryptography (PQC). Analyze Zeek logs, replay a packet capture, or watch handshakes live.
+**PQSee** measures the amount of post-quantum cryptography (PQC) in TLS, DNS, X.509, and SSH on your network. It reads Zeek logs, a raw packet capture, or a live network interface and tells you which PQC algorithms appear and how often. 
 
-- **Inspect handshakes.** The [live dashboard](src/getting-started/README.md#interactive-dashboard) separates client offers from the algorithms peers use.
+- **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#interactive-dashboard) separates client offers from the algorithms peers use.
 - **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
 
 <p align="center">
   <img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC.">
 </p>
+
+Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana Champaign, and on the FABRIC testbed.
+
+**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report.
+
 
 ## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
@@ -39,9 +44,7 @@ These are the algorithm names you will see in the logs and in PQSee's output:
 - **Falcon**, for signatures. NIST's name for it is FN-DSA.
 
 ## What PQSee Looks For
-PQSee reads the log fields below. With `--extended`, it also reads `dnssec.log` and checks identifiers against its [catalog of 307 PQC identifiers across 36 algorithm families](CATALOG.md).
-
-The catalog covers [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from national cryptography programs. In the [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies South Korea’s SMAUG-T for key exchange and HAETAE for signatures. The extended report shows which algorithms clients offered and which peers used.
+PQSee checks the log fields below against its [catalog of 307 PQC identifiers](CATALOG.md). The catalog covers 36 algorithm families, an extensive set of pcap files containing PQC signatures, and [**sovereign PQC**](CATALOG.md#sovereign-pqc-signatures), including key exchange and signature algorithms from _national_ cryptography programs in Europe, Russia, the Middle East, and Asia. In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies South Korea’s SMAUG-T for key exchange and HAETAE for signatures. 
 
 | Measurement | Log | Fields | Examples |
 | --- | --- | --- | --- |
