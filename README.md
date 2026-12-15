@@ -25,7 +25,7 @@
 - **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#2-live-capture) separates client offers from the algorithms peers use.
 - **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
 
-Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. PQSee comes from NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana-Champaign, and on the FABRIC testbed.
+Organizations can use it to build a cryptographic inventory, set a baseline before a migration, and see how and where quantum-safe algorithms are deployed today. [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
 
 <p align="center">
   <img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC.">
@@ -128,7 +128,12 @@ base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(u
 cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30"
 ```
 
+<details>
+<summary>WSL notes</summary>
+
 Open a new HTTPS connection during the capture. For a two-minute capture, change `--duration 30` to `--duration 120`. Press `?` in the dashboard for its keys and `q` to finish early. Without a terminal, PQSee prints the live view as lines instead. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution, because WSL 2 only sees traffic on its own interface.
+
+</details>
 
 If PQSee is already installed, run `sudo ./pqsee analyze -i auto --live --tui --extended --system-info --duration 30` or, as Administrator, `.\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30`.
 
@@ -161,7 +166,12 @@ base=https://github.com/ncsa/pqsee/releases/download/v0.3.5; bin=pqsee-0.3.5-$(u
 cmd /c "curl.exe -fsSLo pqsee.exe https://github.com/ncsa/pqsee/releases/download/v0.3.5/pqsee-0.3.5-Windows-x86_64.exe && certutil.exe -hashfile pqsee.exe SHA256 | findstr.exe /i 9bc1e0926063f0829f5726479869c7639eacdeb59b16cd6fa6e43dde1c77597f >nul && .\pqsee.exe analyze -i auto --live --tui --extended --system-info --duration 30"
 ```
 
+<details>
+<summary>WSL notes</summary>
+
 Open a new HTTPS connection during the capture. For a two-minute capture, change `--duration 30` to `--duration 120`. Press `?` in the dashboard for its keys and `q` to finish early. Without a terminal, PQSee prints the live view as lines instead. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution, because WSL 2 only sees traffic on its own interface.
+
+</details>
 
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
@@ -183,15 +193,23 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 }
 ```
 
-![PQSee Pipeline](pipeline_v2.png)
+[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](pipeline_v2.pdf)
 
-PQSee grew out of NSF-funded research at the National Center for Supercomputing Applications (NCSA) at the University of Illinois Urbana-Champaign and on the FABRIC testbed.
+[PQSee][project] grew out of [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
 
-This material is based upon work supported by the National Science Foundation
-under Grant No. 2402940. Principal Investigator: Phuong Cao, Co-PI: Anita Nikolich, Santiago Nuñez-Corrales, Ravishankar Iyer.
+This material is based upon work supported by the [National Science Foundation](https://www.nsf.gov/)
+under [Grant No. 2430244][nsf-award].
+
+The principal investigator is [Phuong Cao](https://pcao3.web.engr.illinois.edu/). The co-principal investigators are [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich), [Santiago Núñez-Corrales](https://informatics.ischool.illinois.edu/faculty/santiago-nunez-corrales/), and [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer).
 
 Any opinions, findings, and conclusions or recommendations expressed in this
 material are those of the author(s) and do not necessarily reflect the views of
 the National Science Foundation.
 
 ![NSF Logo](https://nsf-gov-resources.nsf.gov/unified-nav/logo-desktop.png "NSF Logo")
+
+[project]: https://pqsee.com/
+[nsf-award]: https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244
+[ncsa]: https://www.ncsa.illinois.edu/
+[uiuc]: https://illinois.edu/
+[fabric]: https://fabric-testbed.net/
