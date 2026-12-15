@@ -1,6 +1,6 @@
 # Getting started with PQSee
 
-**Before you start:** work in an empty folder where you can save files. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), checks it against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and then runs it. If this version is already in the folder, the command reuses it, so you can start with any step. The program is saved there as `pqsee` (`pqsee.exe` on Windows). You do not need Rust, Python or Zeek.
+**Before you start:** work in an empty folder where you can save files. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9), checks it against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and then runs it. If this version is already in the folder, the command reuses it, so you can start with any step. You do not need Rust, Python or Zeek.
 
 
 ## 1. Read raw Zeek logs
