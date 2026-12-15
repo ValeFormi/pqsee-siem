@@ -42,16 +42,32 @@ No existing Zeek deployment is required to get started.
 - **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#2-live-capture) separates client offers from the algorithms peers use.
 - **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
 
- [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
+## What PQSee Measures
 
-<p align="center">
-  <img src="assets/banner.png" width="100%" alt="PQSee hands-on tutorial on measuring post-quantum cryptography adoption on the network, by Anita Nikolich and Phuong Cao, December 17, 2026. Illinois NCSA and FABRIC.">
-    <a href="https://illinois.zoom.us/meeting/register/LXt8My02QHagxZQ_L1hPJg#/registration"> Webinar Registration: Dec 17th, 12:00 CT</a>
-</p>
+PQSee identifies post-quantum and hybrid cryptographic algorithms across multiple protocols and cryptographic functions.
+
+| Measurement | Zeek Log | Fields |
+|---|---|---|
+| TLS key exchange | `ssl.log` | `curve` |
+| X.509 certificate keys and signatures | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` |
+| SSH key exchange and server host keys | `ssh.log` | `kex_alg`, `host_key_alg` |
+| DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` |
+
+The live dashboard distinguishes algorithms offered by clients from those negotiated by peers. CSV reports provide daily counts and percentages for tracking adoption over time.
+
+## Understanding PQSee's Results
+
+PQSee measures cryptographic activity visible in the traffic or logs provided. Results depend on the monitoring location, observation period and available protocol metadata.
+
+Support for a post-quantum algorithm does not necessarily mean it was negotiated. Similarly, the use of post-quantum key exchange does not establish that certificate signatures or other components of a connection are quantum-resistant.
+
+PQSee provides a network-level view of PQC adoption as one component of a broader cryptographic inventory and migration assessment.
+
+
+ [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
 
 
 **New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report.
-
 
 ## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
