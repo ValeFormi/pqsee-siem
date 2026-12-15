@@ -2,7 +2,7 @@
 
 ## 1. Read raw Zeek logs
 
-Start in an empty, writable folder. The command for your platform downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) and the [sample Zeek JSON logs](../../data/sample), checks both downloads against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and prints an adoption report. No Rust, Python or Zeek installation is required.
+Start in an empty, writable folder. Each command downloads [PQSee 0.3.9](https://github.com/ncsa/pqsee/releases/tag/v0.3.9) and the [sample Zeek JSON logs](../../data/sample), checks both downloads against the release’s [SHA-256 checksums](https://github.com/ncsa/pqsee/releases/download/v0.3.9/SHA256SUMS), and prints an adoption report. No Rust, Python or Zeek installation is required.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl`, `shasum` and `unzip`)
 
