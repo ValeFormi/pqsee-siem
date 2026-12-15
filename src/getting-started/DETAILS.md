@@ -248,7 +248,7 @@ sudo pqsee analyze -i eth0 --live --system-info --duration 600 live-results
 sudo pqsee capture -i eth0 --live --extended --system-info --output live-logs
 ```
 
-We recorded the 30-second demo above step 1 with PQSee 0.3.5 in the NEON theme on the Mac’s loopback interface.
+We recorded the 30-second demo above step 1 with PQSee 0.3.7 in the NEON theme on the Mac’s loopback interface.
 
 ```sh
 sudo env PQSEE_THEME=neon pqsee analyze -i lo0 --live --tui --extended --refresh 0.3 --duration 30 test-traffic

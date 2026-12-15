@@ -86,9 +86,9 @@ For two minutes, change `--duration 60` to `--duration 120`. For a packet limit,
 
 Open a new HTTPS connection while the dashboard is running. For example, run `curl -I https://github.com` in a second terminal (`curl.exe -I https://github.com` on Windows). Wait for the handshake to appear before pressing `q` to finish early. PQSee updates the display every second and saves the CSV files in `pqsee-results`.
 
-![PQSee 0.3.5 in the NEON theme showing TLS and QUIC algorithm details, header bytes and upgrade targets during a loopback capture](demo/live-en0.svg)
+![PQSee 0.3.7 in the NEON theme showing TLS and QUIC algorithm details, header bytes and upgrade targets during a loopback capture](demo/live-en0.svg)
 
-*The real PQSee 0.3.5 dashboard, in the NEON theme, during a 30-second loopback capture. [Watch the GIF](demo/live-en0.gif).*
+*The real PQSee 0.3.7 dashboard, in the NEON theme, during a 30-second loopback capture. [Watch the GIF](demo/live-en0.gif).*
 
 ### Interactive dashboard
 
