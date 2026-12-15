@@ -65,6 +65,8 @@ In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-tha
 
 ## Understanding PQSee's Results
 
+PQSee measures cryptographic activity visible in the traffic and logs provided. Results depend on the monitoring location, observation period and available protocol metadata.
+
 Support for a post-quantum algorithm does not necessarily mean it was negotiated. Similarly, the use of post-quantum key exchange does not establish that certificate signatures or other components of a connection are quantum-resistant.
 
 ## PQC Terms
