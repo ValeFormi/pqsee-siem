@@ -33,7 +33,7 @@ If the terminal is noninteractive or the link is too long, [open a report issue]
 
 ## What the CSV contains
 
-- PQSee version, OS family and elapsed capture time in seconds.
+- The version of PQSee that generated the report (`pqsee_version`), OS family and elapsed capture time in seconds. Older submissions keep their original version.
 - Approximate city, state or region and two-letter country code for the public internet connection. After capture, PQSee calls [IPinfo](https://ipinfo.io/) over HTTPS with system curl. IPinfo sees the requesting public IP. The report excludes IP addresses, coordinates, organization, timestamps, hostnames and interface names. A VPN or proxy can change the result. Unavailable fields stay blank.
 - Aggregate TLS, SSH and X.509 counts by measure. Each percentage divides PQC records by records with an observed algorithm. An empty percentage means the denominator was zero.
 
@@ -41,7 +41,7 @@ The summary pools counts separately for each measure. A single connection can co
 
 ## Algorithm details
 
-PQSee 0.2.6 produces a 28-column CSV. The importer also accepts earlier 12- and 21-column files. Only reports with individual algorithm counts contribute to the algorithm table.
+[PQSee 0.3.5](https://github.com/ncsa/pqsee/releases/tag/v0.3.5) writes a 28-column CSV. The importer also accepts older 12- and 21-column files. Only the 28-column format includes counts for individual algorithms.
 
 Each protocol and measure has one summary row with the seven algorithm fields blank. Detail rows follow it, with the measurement totals blank. This keeps totals from being counted twice. For example, a capture with 68 TLS key exchanges could produce these three detail rows.
 
@@ -58,7 +58,7 @@ Each protocol and measure has one summary row with the seven algorithm fields bl
 
 ## Compare PQC and classical use
 
-PQSee 0.2.6 adds nine aggregate counters to each protocol and measure. PQSee 0.2.5 submissions still contribute to the original adoption summary. They lack the detail needed for the new comparison, so the workflow leaves them out of this table.
+The 21- and 28-column formats include nine counters for each protocol and measure. The workflow uses these counters to compare PQC and classical use. Older 12-column reports contribute only to the overall adoption summary.
 
 ### Example of a 30-second report
 
@@ -79,9 +79,9 @@ Each hybrid or composite counts once on the PQC side. Unclassified values stay s
 
 ### Catalog types and report columns
 
-The [identifier catalog](../CATALOG.md) contains 336 entries. These are definitions, not traffic volumes. The 0.2.6 CSV carries both counts by type and a breakdown of recognized algorithms. Examples below illustrate how a recognized label maps to a type.
+The [identifier catalog](../CATALOG.md) defines 336 identifiers. The table shows how many catalog entries map to each counter. The CSV counts observations in the captured traffic.
 
-| New counter | Catalog entries | Example |
+| Counter | Catalog entries | Example |
 |---|---:|---|
 | `kem` | 44 | MLKEM768 |
 | `hybrid_kem` | 67 | X25519MLKEM768, mlkem768x25519-sha256 |

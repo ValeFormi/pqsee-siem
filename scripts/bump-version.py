@@ -11,6 +11,7 @@ MANIFEST = "src/pqsee-rs/Cargo.toml"
 LOCKFILE = "src/pqsee-rs/Cargo.lock"
 DOCS = (
     "README.md",
+    "community-pqc-adoption/README.md",
     "src/getting-started/README.md",
     "src/getting-started/DETAILS.md",
     "src/pqsee-rs/README.md",
@@ -20,7 +21,7 @@ NUMBER = r"[0-9]+\.[0-9]+\.[0-9]+"
 PACKAGE = re.compile(r'(^name = "pqsee"\r?\nversion = ")(' + NUMBER + r')"', re.M)
 BLOCK = re.compile(r"(<!-- pqsee:(\w+) -->\r?\n```(sh|cmd)\r?\n)[^\r\n]+(?=\r?\n```)", re.M)
 
-# Only change installation references. Recorded output, screenshots and
+# Only change current release references. Recorded output, screenshots and
 # historical release notes have their own versions.
 PIN = re.compile(
     r"(github\.com/ncsa/pqsee/releases/(?:download|tag)/v|"

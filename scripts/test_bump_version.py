@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 
+COMMUNITY_GUIDE = "community-pqc-adoption/README.md"
+
 
 class ReleaseDocsTest(unittest.TestCase):
     def setUp(self):
@@ -16,7 +18,7 @@ class ReleaseDocsTest(unittest.TestCase):
         self.root = Path(temp.name)
         repo = Path(__file__).resolve().parents[1]
         for name in (
-            "scripts/bump-version.py", "install.sh", "install.cmd", "README.md",
+            "scripts/bump-version.py", "install.sh", "install.cmd", "README.md", COMMUNITY_GUIDE,
             "src/getting-started/README.md", "src/getting-started/DETAILS.md",
             "src/pqsee-rs/README.md", "src/pqsee-rs/Cargo.toml", "src/pqsee-rs/Cargo.lock",
         ):
@@ -39,7 +41,8 @@ class ReleaseDocsTest(unittest.TestCase):
         self.bump("--check")
         for doc in self.root.rglob("*.md"):
             text = doc.read_text(encoding="utf-8")
-            self.assertIn("/releases/download/v9.87.65/", text)
+            if doc != self.root / COMMUNITY_GUIDE:
+                self.assertIn("/releases/download/v9.87.65/", text)
             self.assertNotIn("/releases/latest/download", text)
             self.assertNotIn("certutil.exe -hashfile", text)
             for line in text.splitlines():
@@ -55,6 +58,23 @@ class ReleaseDocsTest(unittest.TestCase):
         self.bump("--check")
         for doc in self.root.rglob("*.md"):
             self.assertNotIn("9.87.65", doc.read_text(encoding="utf-8"))
+
+    def test_community_report_versions(self):
+        self.bump("9.87.65")
+        link = "[PQSee 9.87.65](https://github.com/ncsa/pqsee/releases/tag/v9.87.65)"
+        for name, heading in (
+            (COMMUNITY_GUIDE, "## Algorithm details"),
+            ("src/pqsee-rs/README.md", "## Optional community reports"),
+        ):
+            doc = self.root / name
+            good = doc.read_text(encoding="utf-8")
+            before, after = good.split(heading, 1)
+            self.assertIn(link, after.split("\n## ", 1)[0])
+            stale = after.replace(link, link.replace("9.87.65", "0.2.6"), 1)
+            doc.write_text(before + heading + stale, encoding="utf-8")
+            self.bump("--check", success=False)
+            self.bump()
+            self.assertEqual(good, doc.read_text(encoding="utf-8"))
 
     def test_rolling_download_is_rejected_and_repaired(self):
         self.bump("9.87.65")

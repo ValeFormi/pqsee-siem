@@ -6,7 +6,7 @@ From the repository root, pass the new version to the bump script. For example, 
 python3 scripts/bump-version.py 0.3.6
 ```
 
-The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, both installers, the project and crate READMEs, and the Getting Started guide and details. It leaves historical examples and release notes alone. If you already edited `Cargo.toml`, run `python3 scripts/bump-version.py` without a version.
+The script updates the package version in `src/pqsee-rs/Cargo.toml`, its entry in `Cargo.lock`, both installers, the project and crate READMEs, the [community reporting guide](community-pqc-adoption/README.md), and the Getting Started guide and details. It leaves historical examples, submitted CSVs and release notes alone. If you already edited `Cargo.toml`, run `python3 scripts/bump-version.py` without a version.
 
 Add a `# PQSee X.Y.Z` section for the new version to [RELEASE_NOTES.md](RELEASE_NOTES.md). Review the diff and check it before committing.
 
