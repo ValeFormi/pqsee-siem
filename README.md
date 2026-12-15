@@ -29,6 +29,7 @@ It helps network operators and security teams answer four questions:
 - **Migration:** How is PQC adoption changing over time?
 
 Use PQSee to build a network-based cryptographic inventory, establish a migration baseline and track progress toward post-quantum readiness.
+
 PQSee supports three ways to analyze network traffic.
 
 | Input | Best suited for |
@@ -207,24 +208,7 @@ Compare your traffic with the [published rates](src/getting-started/DETAILS.md#9
 
 *30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
 
-**Run it on your own traffic.** The command opens the [interactive dashboard](src/getting-started/README.md#interactive-dashboard) on the default network interface for 60 seconds, then writes the report. On macOS, Linux and WSL 2, `sudo` may ask for your password. On Windows, open Command Prompt or PowerShell **as Administrator**.
-
-<!-- pqsee:live -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.sh && bash install.sh live --duration 60
-```
-
-<!-- pqsee:live -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.9/install.cmd && call .\install.cmd live --duration 60"
-```
-
-<details>
-<summary>WSL notes</summary>
-
-Open a new HTTPS connection during the capture. For a two-minute capture, change `--duration 60` to `--duration 120`. Press `?` in the dashboard for its keys and `q` to finish early. Without a terminal, PQSee prints the live view as lines instead. In WSL 2, run `curl -I https://github.com` in a second terminal inside the same Linux distribution, because WSL 2 only sees traffic on its own interface.
-
-</details>
+To run it on your own traffic, follow [Live capture](src/getting-started/README.md#2-live-capture) in the Getting Started guide.
 
 ## Publications, Citations, and Acknowledgements
 Please cite the following paper when using PQSee’s statistics on PQC adoption.
