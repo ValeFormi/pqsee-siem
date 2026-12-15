@@ -39,9 +39,6 @@ PQSee supports three ways to analyze network traffic.
 
 No existing Zeek deployment is required to get started.
 
-- **Inspect live PQC handshakes and digital signatures.** The [live dashboard](src/getting-started/README.md#2-live-capture) separates client offers from the algorithms peers use.
-- **Track your migration.** Compare daily PQC counts and percentages in the [CSV reports](src/getting-started/DETAILS.md#7-output-files).
-
 ## What PQSee Measures
 
 PQSee identifies post-quantum and hybrid cryptographic algorithms across multiple protocols and cryptographic functions.
@@ -52,8 +49,10 @@ PQSee identifies post-quantum and hybrid cryptographic algorithms across multipl
 | X.509 certificate keys and signatures | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` |
 | SSH key exchange and server host keys | `ssh.log` | `kex_alg`, `host_key_alg` |
 | DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` |
+ 
+- **The live dashboard** distinguishes algorithms offered by clients from those negotiated by peers.  [live dashboard](src/getting-started/README.md#2-live-capture) 
+- **Track your migration.** CSV reports provide daily counts and percentages for tracking adoption over time. [CSV reports](src/getting-started/DETAILS.md#7-output-files).
 
-The live dashboard distinguishes algorithms offered by clients from those negotiated by peers. CSV reports provide daily counts and percentages for tracking adoption over time.
 
 ## Understanding PQSee's Results
 
