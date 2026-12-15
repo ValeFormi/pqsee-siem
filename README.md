@@ -58,12 +58,6 @@ PQSee identifies post-quantum and hybrid cryptographic algorithms across multipl
 
 Support for a post-quantum algorithm does not necessarily mean it was negotiated. Similarly, the use of post-quantum key exchange does not establish that certificate signatures or other components of a connection are quantum-resistant.
 
-
- [PQSee][project] comes from [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
-
-
-**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first adoption report.
-
 ## PQC Terms
 These are the algorithm names you will see in the logs and in PQSee's output:
 
