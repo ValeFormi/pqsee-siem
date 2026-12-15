@@ -200,7 +200,7 @@ International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp.
 This material is based upon work supported by the [National Science Foundation](https://www.nsf.gov/)
 under [Grant No. 2430244][nsf-award].
 
-The principal investigator is [Phuong Cao](https://pcao3.web.engr.illinois.edu/). The co-principal investigators are [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich), [Santiago Núñez-Corrales](https://informatics.ischool.illinois.edu/faculty/santiago-nunez-corrales/), and [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer).
+The principal investigator is [Phuong Cao](https://pcao3.web.engr.illinois.edu/). The co-principal investigators are [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich), [Santiago Núñez-Corrales](https://www.ornl.gov/staff/santiago-nunez-corrales/) (Lead Quantum HPC Scientist at Oak Ridge National Laboratory), and [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer).
 
 Any opinions, findings, and conclusions or recommendations expressed in this
 material are those of the author(s) and do not necessarily reflect the views of
