@@ -240,7 +240,7 @@ You can contribute a short measurement to help show how PQC use is growing. This
 
 Neither file contains IP addresses or raw packets.
 
-**Before you run it:** to find your approximate location, PQSee contacts an outside service, [IPinfo](https://ipinfo.io/), which sees your public IP address. This happens before you decide whether to share.
+**Note:** PQSee looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address even if you don't share the report.
 
 **macOS, Linux and WSL 2** (x86-64 or ARM64, with `curl` and `shasum`)
 
