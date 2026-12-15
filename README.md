@@ -33,7 +33,7 @@ PQSee supports three ways to analyze network traffic.
 
 | Input | Best suited for |
 |---|---|
-| **Zeek logs** | Organizations that use Zeek and want to measure historical and ongoing adoption. |
+| **Zeek logs** | Organizations that use Zeek and want to measure historical and ongoing PQC adoption. |
 | **Packet captures (PCAPs)** | Network engineers analyzing traffic or testing specific applications. |
 | **Live capture** | Users who want to observe cryptographic negotiations in real time on a network interface. |
 
