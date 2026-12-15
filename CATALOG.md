@@ -279,15 +279,37 @@ Several countries select or approve post-quantum algorithms outside the NIST sta
 
 | Country or bloc | Body or program | Algorithms or profiles | Approach | What PQSee searches for |
 | --- | --- | --- | --- | --- |
-| China | ICCS NGCC program, CACR competition | Aigis-enc, Aigis-sig, LAC, SCloud+, HuFu, plus 84 NGCC public-key candidates | Independent domestic algorithms; NGCC round 1 evaluation runs through June 2027; SM2 hybrids are live in Tongsuo | `curveSM2MLKEM768`, the SCloud+ SSH key exchange names, the Tongsuo and tlcp-pqc OIDs below `1.2.156`; the sizes of Aigis, LAC, PolarLAC, SCloud+ and HuFu; SM2, SM3 and SM4 are named as national classical algorithms |
-| South Korea | KpqC | SMAUG-T, NTRU+ (KEMs); HAETAE, AIMer (signatures) | Domestic algorithms next to NIST; finalized in 2025-2026; Korean Standard (KS) adoption and sector pilots | the Bouncy Castle OIDs, the code points and OIDs of the KpqC oqs-provider forks, the sizes of all four algorithms, and unlisted OIDs below `1.2.410` |
-| Japan | CRYPTREC; academic and telecom R&D, hybrid QKD-PQC | QR-UOV (signature); NEC-IBM QKD-PQC TLS proxy | Aligned with NIST; QR-UOV is in NIST's additional signatures round 3; enterprise proxies are live | the QR-UOV code points and OIDs of oqs-provider and Bouncy Castle, the QR-UOV sizes, and unlisted OIDs below `1.2.392`. The QKD-PQC proxy has no published identifier |
-| Russia | Rosstandart TC 26 (GOST R 34) | Hypericum, Shipovnik (paired with the Streebog hash) | Full algorithmic independence; a GOST standard track outside NIST | the sizes of Hypericum and Shipovnik, which have no published identifier; unlisted OIDs below `1.2.643`; GOST R 34.10-2012 is named as a national classical algorithm |
+| China | [ICCS][cn-iccs] [NGCC program][cn-ngcc], [CACR competition][cn-cacr] ([results][cn-competition]) | [Aigis-enc][cn-aigis-enc], [Aigis-sig][cn-aigis-sig], [LAC][cn-lac], [SCloud+][cn-scloud], [HuFu][cn-hufu] and [84 NGCC public-key candidates][cn-candidates] | China evaluates domestic algorithms. ICCS expects to [complete the first NGCC round by June 2027][cn-candidates]. [Tongsuo supports hybrid SM2 and ML-KEM key exchange][cn-hybrids]. | [`curveSM2MLKEM768`][cn-tls], the [SCloud+ SSH key exchange names][cn-ssh], and OIDs in [Tongsuo][cn-tongsuo] and [tlcp-pqc][cn-tlcp] under [`1.2.156`][cn-oid]. PQSee also checks the sizes of [Aigis][cn-aigis], [LAC][cn-lac], [PolarLAC][cn-polarlac], [SCloud+][cn-scloud] and [HuFu][cn-hufu]. It reports [SM2][cn-sm2], [SM3][cn-sm3] and [SM4][cn-sm4] as national classical algorithms. |
+| South Korea | [KpqC](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html) | SMAUG-T, NTRU+ (KEMs); HAETAE, AIMer (signatures) | Domestic algorithms next to NIST; finalized in 2025-2026; Korean Standard (KS) adoption and sector pilots | the Bouncy Castle OIDs, the code points and OIDs of the KpqC oqs-provider forks, the sizes of all four algorithms, and unlisted OIDs below `1.2.410` |
+| Japan | [CRYPTREC](https://www.cryptrec.go.jp/en/tech_guidelines.html); academic and telecom R&D, hybrid QKD-PQC | QR-UOV (signature); NEC-IBM QKD-PQC TLS proxy | Aligned with NIST; QR-UOV is in NIST's additional signatures round 3; enterprise proxies are live | the QR-UOV code points and OIDs of oqs-provider and Bouncy Castle, the QR-UOV sizes, and unlisted OIDs below `1.2.392`. The QKD-PQC proxy has no published identifier |
+| Russia | [Rosstandart TC 26, Working Group 2.5](https://tc26.ru/about/structure/) (GOST R 34) | Hypericum, Shipovnik (paired with the Streebog hash) | Full algorithmic independence; a GOST standard track outside NIST | the sizes of Hypericum and Shipovnik, which have no published identifier; unlisted OIDs below `1.2.643`; GOST R 34.10-2012 is named as a national classical algorithm |
 | Germany | BSI (TR-02102-1) | FrodoKEM, with mandatory classical-PQC hybrids | Approves conservative primitives outside the NIST selection; strict hybrid mandate | the FrodoKEM and Classic McEliece identifiers and sizes, alone and as hybrids; unlisted OIDs below the German arcs |
 | France | ANSSI | FrodoKEM, with mandatory hybrid KEMs and signatures | A conservative backup outside NIST; rules tied to the 2027 product qualification | the FrodoKEM identifiers and sizes, composite and hybrid signatures, and unlisted OIDs below `1.2.250` |
 | Netherlands and Czechia | NLNCSA, NÚKIB | FrodoKEM, Classic McEliece, and the NIST suite | Hedging across assumptions with conservative KEMs outside NIST | the FrodoKEM and Classic McEliece identifiers and sizes |
 | India | DST (NQM), TEC, RBI Q-SAFE | Indigenous PQC hardware and PKI; composite PQC-QKD | Aligned with NIST for interoperability; domestic stacks first | no algorithm of its own with a published name or identifier was found, so the NIST identifiers apply; unlisted OIDs below India's arcs are flagged |
 | United Arab Emirates | UAE Cyber Security Council and National Crypto Center | A controlled sovereign migration pathway | A dual-track framework that separates sovereign critical infrastructure | no algorithm of its own with a published name or identifier was found, so the NIST identifiers apply; unlisted OIDs below the UAE's arcs are flagged |
+
+[cn-iccs]: https://www.niccs.org.cn/en/
+[cn-ngcc]: https://www.niccs.org.cn/niccs/Round1Additional/pc/list.html
+[cn-cacr]: https://www.cacrnet.org.cn/site/content/838.html
+[cn-competition]: https://news.sjtu.edu.cn/zhxw/20200210/119793.html
+[cn-aigis-enc]: https://github.com/pqcrypto-cn/PQMagic/tree/main/kem/aigis-enc
+[cn-aigis-sig]: https://github.com/pqcrypto-cn/PQMagic/tree/main/sig/aigis-sig
+[cn-lac]: https://csrc.nist.gov/CSRC/media/Projects/Post-Quantum-Cryptography/documents/round-2/submissions/LAC-Round2.zip
+[cn-scloud]: https://github.com/scloudplus/scloudplus
+[cn-hufu]: https://csrc.nist.gov/csrc/media/Projects/pqc-dig-sig/documents/round-1/spec-files/HuFu-spec-web.pdf
+[cn-candidates]: https://www.niccs.org.cn/niccs/Notice/pc/content/content_2100875480644800512.html
+[cn-hybrids]: https://www.tongsuo.net/en/docs/features/pqc/
+[cn-tls]: https://www.ietf.org/archive/id/draft-yang-tls-hybrid-sm2-mlkem-03.html#section-1
+[cn-ssh]: https://www.ietf.org/archive/id/draft-prabel-ssh-scloudplus-kex-00.html#section-3.3
+[cn-tongsuo]: https://github.com/Tongsuo-Project/Tongsuo/blob/OSPP2025/crypto/objects/objects.txt#L382-L383
+[cn-tlcp]: https://github.com/NorthAdb/tlcp-pqc/blob/633bdb6970459eb304c97e2b12c1a1da13388f37/Tongsuo/crypto/objects/objects.txt#L390-L413
+[cn-oid]: https://std.samr.gov.cn/dcpspTools/gbPlan/download?path=%2Fzxd%2F2024005092%2F20_%E6%A0%87%E5%87%86%E8%B5%B7%E8%8D%89%2F20_WD_2024005092_%E7%BD%91%E7%BB%9C%E5%AE%89%E5%85%A8%E6%8A%80%E6%9C%AF+%E5%AF%86%E7%A0%81%E5%BA%94%E7%94%A8%E6%A0%87%E8%AF%86.pdf#page=23
+[cn-aigis]: https://pqcrypto.cn/algorithm/
+[cn-polarlac]: https://www.niccs.org.cn/niccs/Proposal/Public-Key%20Cryptographic%20Algorithms/Round%201%20candidates/PolarLAC.zip
+[cn-sm2]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=3EE2FD47B962578070541ED468497C5B
+[cn-sm3]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=45B1A67F20F3BF339211C391E9278F5E
+[cn-sm4]: https://openstd.samr.gov.cn/bzgk/std/newGbInfo?hcno=7803DE42D3BC5E80B0C3E5D8E873D56A
 
 The Rust parser finds sovereign algorithms in two ways, both from the raw capture and without Zeek:
 
