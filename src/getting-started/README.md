@@ -135,7 +135,7 @@ This step does not need administrator rights.
 The logs must be in JSON format. If PQSee rejects them, [change Zeek’s log format](DETAILS.md#error-messages).
 
 To name the results folder, add it after the input path. See [what each CSV file contains](DETAILS.md#7-output-files) and [published rates to compare with](DETAILS.md#9-published-baselines-for-comparison).
-## Share a community PQC adoption report (optional)
+## Share your PQC adoption data (optional)
 
 You can contribute a short measurement to help show how PQC use is growing. This command captures 60 seconds of traffic, saves two CSV files on your computer, and then asks whether you want to share them. **Nothing is submitted automatically.**
 
