@@ -26,7 +26,7 @@ It helps network operators and security teams answer four questions:
 - **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
 - **Adoption:** What percentage of observed TLS and SSH connections use post-quantum or hybrid key exchange?
 - **Deployment:** Which algorithms are advertised by clients and which are actually negotiated?
-- **Migration:** How is PQC adoption changing over time?
+- **Migration:** How is PQC adoption on my network changing over time?
 
 Use PQSee to build a network-based cryptographic inventory, establish a migration baseline and track progress toward post-quantum readiness.
 
