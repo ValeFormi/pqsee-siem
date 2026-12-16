@@ -148,7 +148,7 @@ Neither file contains IP addresses or raw packets.
 
 **Note:** PQSee looks up your approximate location through [IPinfo](https://ipinfo.io/), which sees your public IP address even if you don't share the report.
 
-On Windows, use a terminal opened **as Administrator**.
+**Windows CMD or PowerShell** (x64), opened with **Run as administrator** in the folder that contains `pqsee.exe`
 
 ```sh
 sudo ./pqsee analyze -i auto --live --extended --system-info --duration 300 --community-pqc-adoption
