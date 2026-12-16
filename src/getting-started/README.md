@@ -47,7 +47,8 @@ Each run also saves CSV files in `pqsee-results`, then `pqsee-results-2`, and so
 
 ## 2. Live capture
 
-This opens the dashboard on your default interface for five minutes. On Windows, use a terminal opened **as Administrator**.
+This opens the dashboard on your default interface for five minutes. On Windows, you do not need `sudo`. Open the Start menu, type **PowerShell**, right-click it and choose **Run as administrator**. Use `cd` to go to the folder that contains `pqsee.exe`, then run:
+
 
 ```sh
 sudo ./pqsee analyze -i auto --live --tui --extended --duration 300
