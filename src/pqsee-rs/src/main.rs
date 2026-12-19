@@ -171,6 +171,9 @@ enum Command {
         /// Add the fields of Zeek's policy/protocols/ssl/ssl-log-ext.zeek to ssl.log
         #[arg(long, hide = true)]
         ssl_log_ext: bool,
+        /// Append one flushed JSON event per cryptographic observation (live capture only)
+        #[arg(long, value_name = "PATH", requires = "interface", conflicts_with = "inputs")]
+        event_output: Option<PathBuf>,
     },
     /// Write k-anonymized prefix, domain, ASN, port, SSH version and TLS readiness CSVs.
     Enrich {
@@ -523,7 +526,7 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext } => {
+        Command::Capture { inputs, interface, duration, packets, no_promiscuous, live, tui, system_info: _, refresh, speed, output, zeek, local_nets, extended, ssl_log_ext, event_output } => {
             if !(speed.is_finite() && speed >= 0.0) {
                 usage_error("--speed takes 0 or a positive number.");
             }
@@ -543,7 +546,10 @@ fn main() -> ExitCode {
                         tui,
                         output: output.display().to_string(),
                     };
-                    capture::run_live_with_info(&config, &output, &options, info.as_ref())
+                    match event_output.as_deref() {
+                        Some(path) => capture::run_live_with_event_output(&config, &output, &options, path, info.as_ref()),
+                        None => capture::run_live_with_info(&config, &output, &options, info.as_ref()),
+                    }
                 }
                 None if live => {
                     let replay = capture::Replay { refresh, speed, tui, output: output.display().to_string() };
@@ -651,5 +657,25 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn event_output_is_live_only_and_defaults_off() {
+        let without = Cli::try_parse_from(["pqsee", "capture", "-i", "eth1", "-o", "out"]).unwrap();
+        assert!(matches!(without.command, Command::Capture { event_output: None, .. }));
+
+        let with = Cli::try_parse_from([
+            "pqsee",
+            "capture",
+            "-i",
+            "eth1",
+            "-o",
+            "out",
+            "--event-output",
+            "events.jsonl",
+        ])
+        .unwrap();
+        assert!(matches!(with.command, Command::Capture { event_output: Some(path), .. } if path == PathBuf::from("events.jsonl")));
+        assert!(Cli::try_parse_from(["pqsee", "capture", "test.pcap", "-o", "out", "--event-output", "events.jsonl"]).is_err());
     }
 }

@@ -1804,6 +1804,7 @@ mod tests {
             known_certs: HashMap::new(),
             summary: Default::default(),
             live: Some(view.clone()),
+            event_output: None,
         };
         let mut line = JsonLine::new();
         line.str("curve", "X25519MLKEM768");

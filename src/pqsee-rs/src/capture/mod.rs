@@ -48,6 +48,7 @@ mod varint;
 mod tls;
 mod udp;
 mod writer;
+mod events;
 pub mod x509;
 mod zeek_names;
 
@@ -288,6 +289,8 @@ pub(crate) struct Sink {
     pub summary: Summary,
     /// The live view of a capture on an interface, when it was asked for.
     live: Option<std::sync::Arc<livestats::LiveStats>>,
+    /// Optional append-only event stream for a live capture.
+    event_output: Option<Box<dyn events::EventOutput>>,
 }
 
 impl Sink {
@@ -314,7 +317,11 @@ impl Sink {
         if let Some(live) = &self.live {
             live.record(kind, live_line);
         }
-        self.writer.write(kind, time, saved)
+        self.writer.write(kind, time, saved)?;
+        if let Some(event_output) = &mut self.event_output {
+            event_output.write_record(kind, time, live_line)?;
+        }
+        Ok(())
     }
 
     /// True when a live view shows the bytes of handshake fields.
@@ -468,7 +475,7 @@ impl Input<'_> {
 
 /// Parses every capture in order and writes hourly ssl, ssh and x509 archives below `output`.
 pub fn run(inputs: &[PathBuf], output: &Path, options: &Options) -> io::Result<Summary> {
-    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, None, None)
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, None, None, None)
 }
 
 /// Captures on a live interface until its limits or a signal, and writes the same archives.
@@ -478,7 +485,18 @@ pub fn run_live(config: &live::Config, output: &Path, options: &Options) -> io::
 
 /// Like run_live, with optional analysis host details in the dashboard.
 pub fn run_live_with_info(config: &live::Config, output: &Path, options: &Options, info: Option<&SystemInfo>) -> io::Result<Summary> {
-    run_inputs(vec![Input::Live(config)], output, options, None, info)
+    run_inputs(vec![Input::Live(config)], output, options, None, info, None)
+}
+
+/// Like [`run_live_with_info`], with an append-only JSONL event stream.
+pub fn run_live_with_event_output(
+    config: &live::Config,
+    output: &Path,
+    options: &Options,
+    event_output: &Path,
+    info: Option<&SystemInfo>,
+) -> io::Result<Summary> {
+    run_inputs(vec![Input::Live(config)], output, options, None, info, Some(event_output))
 }
 
 /// As [`run`], with the live view: the packets pass at the pace of their time stamps.
@@ -488,7 +506,7 @@ pub fn run_replay(inputs: &[PathBuf], output: &Path, options: &Options, replay: 
 
 /// Like run_replay, with optional analysis host details in the dashboard.
 pub fn run_replay_with_info(inputs: &[PathBuf], output: &Path, options: &Options, replay: &Replay, info: Option<&SystemInfo>) -> io::Result<Summary> {
-    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, Some(replay), info)
+    run_inputs(inputs.iter().map(|path| Input::File(path)).collect(), output, options, Some(replay), info, None)
 }
 
 /// The live view for capture files.
@@ -561,15 +579,35 @@ fn replay_name(inputs: &[Input]) -> String {
     }
 }
 
-fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Option<&Replay>, info: Option<&SystemInfo>) -> io::Result<Summary> {
+fn run_inputs(
+    inputs: Vec<Input>,
+    output: &Path,
+    options: &Options,
+    replay: Option<&Replay>,
+    info: Option<&SystemInfo>,
+    event_path: Option<&Path>,
+) -> io::Result<Summary> {
     let mut local: Vec<Network> = PRIVATE_NETWORKS.iter().map(|n| Network::parse(n).expect("network")).collect();
     local.extend(options.local_networks.iter().copied());
+    let event_output = event_path
+        .map(|path| {
+            let interface = inputs.iter().find_map(|input| match input {
+                Input::Live(config) => Some(config.interface.as_str()),
+                Input::File(_) => None,
+            });
+            let Some(interface) = interface else {
+                return Err(io::Error::new(io::ErrorKind::InvalidInput, "event output requires a live capture"));
+            };
+            events::JsonlEventWriter::new(path, interface).map(|writer| Box::new(writer) as Box<dyn events::EventOutput>)
+        })
+        .transpose()?;
     let mut sink = Sink {
         local,
         writer: writer::HourlyWriter::new(output),
         known_certs: HashMap::new(),
         summary: Summary::default(),
         live: None,
+        event_output,
     };
     let mut table = tcp::Table::new(options.zeek, options.features);
     let mut quic = udp::QuicTable::new(options.zeek, options.features);
@@ -681,7 +719,14 @@ fn run_inputs(inputs: Vec<Input>, output: &Path, options: &Options, replay: Opti
         let ending = if stopped { "Stopped the replay after" } else { "Replayed" };
         livestats::message(&format!("{ending} {packets} {noun} of {replay_name}."));
     }
-    sink.summary.files = sink.writer.finish()?;
+    let event_result = match &mut sink.event_output {
+        Some(event_output) => event_output.finish(),
+        None => Ok(()),
+    };
+    let archive_result = sink.writer.finish();
+    let files = archive_result?;
+    event_result?;
+    sink.summary.files = files;
     let mut summary = sink.summary;
     let counters = decoder.counters;
     summary.packets = counters.packets;
