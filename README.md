@@ -1,3 +1,121 @@
+# PQSee SIEM Extension
+
+**Experimental SIEM integration layer for PQSee — `siem-v0.2-rc1`**
+
+This repository extends [NCSA PQSee](https://github.com/ncsa/pqsee) with
+continuous, machine-consumable cryptographic telemetry and optional SIEM
+integration.
+
+PQSee itself remains SIEM-neutral. The extension introduces a continuous JSONL
+event interface and keeps SIEM-specific adapters outside the PQSee capture and
+protocol-analysis core.
+
+> This is an experimental extension of PQSee and is not an official NCSA PQSee
+> release.
+
+## What this extension adds
+
+The extension currently provides three selectable deployment profiles:
+
+| Profile | Description | Wazuh server changes |
+| --- | --- | --- |
+| **Event Export** | Continuous SIEM-neutral JSONL cryptographic telemetry | None |
+| **Wazuh Collector** | Event Export plus collection by an existing Wazuh agent | None |
+| **Wazuh Semantic** | Collector plus Wazuh 5 normalization, an example PQC-policy rule, detector, and findings | Adds custom Wazuh content to an existing deployment |
+
+The three profiles are part of the same release and are selected at
+installation time. Wazuh 5 is the first SIEM integration supported by this
+extension.
+
+## Architecture
+
+```text
+                    +----------------------+
+Network traffic --->|        PQSee         |
+                    | cryptographic sensor |
+                    +----------+-----------+
+                               |
+                               | SIEM-neutral JSONL
+                               v
+                    /var/log/pqsee/events.jsonl
+                               |
+                  +------------+-------------+
+                  |                          |
+                  v                          v
+          External consumer            Wazuh agent
+                                             |
+                                             v
+                                      Wazuh Manager
+                                             |
+                                  +----------+----------+
+                                  |                     |
+                             Collector only       PQSee semantic
+                                                   integration
+                                                        |
+                                                        v
+                                             WCS normalization
+                                                        |
+                                                        v
+                                                policy detector
+                                                        |
+                                                        v
+                                                     finding
+```
+
+## Deployment profiles
+
+### 1. Event Export
+
+Use PQSee as a continuous cryptographic telemetry sensor without requiring a
+SIEM.
+
+Example:
+
+```bash
+pqsee capture \
+  -i eth1 \
+  --extended \
+  -o /var/lib/pqsee/archive-$(date -u +%Y%m%dT%H%M%SZ) \
+  --event-output /var/log/pqsee/events.jsonl
+```
+
+Each line in `events.jsonl` is an independent structured JSON event.
+
+### 2. Wazuh Collector
+
+Uses an existing Wazuh agent to collect:
+
+```text
+/var/log/pqsee/events.jsonl
+```
+
+The installer adds the corresponding `localfile` configuration only
+when this profile is requested. No Wazuh server installation or replacement is
+performed.
+
+### 3. Wazuh Semantic
+
+Extends an existing Wazuh 5 deployment with:
+
+- PQSee Wazuh integration;
+- Wazuh 5 YAML decoder;
+- Wazuh Common Schema normalization;
+- example PQC migration-policy rule;
+- detector workflow;
+- findings.
+
+The semantic profile does not install or replace Wazuh. Server-side
+administrative access is required to add the custom Wazuh content.
+
+See:
+
+- [SIEM Extension deployment guide](docs/siem-extension.md)
+- [Wazuh integration guide](integrations/wazuh/README.md)
+- [Wazuh semantic workflow](integrations/wazuh/semantic/README.md)
+- [Installer profiles](installer/install.sh)
+
+---
+
 <h1 align="center">
   <a id="pqsee" name="pqsee" href="#pqsee"><img src="assets/logo.png" width="56" height="56" alt="PQSee logo" align="absmiddle"></a>
   PQSee<br>
