@@ -1,0 +1,22 @@
+status: experimental
+level: low
+metadata:
+  title: "PQSee SSH negotiated without PQC"
+  author: "NCSA PQSee"
+  description: "Example policy finding for an SSH observation whose negotiated KEX is classified as non-PQC by PQSee. This is not a claim that classical SSH is compromised."
+  references:
+    - "https://github.com/ncsa/pqsee"
+  documentation: "Example policy rule; tune or disable it to match the organization's PQC migration policy. Classical SSH is not labeled compromised or insecure merely because it is non-PQC."
+  supports:
+    - pqsee
+falsepositives:
+  - "Expected classical SSH sessions during a staged PQC migration"
+logsource:
+  product: pqsee
+  category: network_activity
+detection:
+  selection:
+    event.dataset: pqsee
+    network.protocol: ssh
+    tags: pqsee-pqc-false
+  condition: selection

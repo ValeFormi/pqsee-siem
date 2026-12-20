@@ -1,0 +1,73 @@
+name: "decoder/pqsee/0"
+enabled: true
+
+metadata:
+  title: "PQSee"
+  author: "NCSA PQSee"
+  description: "Normalizes PQSee SIEM-neutral JSONL cryptographic observations into Wazuh Common Schema fields."
+  references:
+    - "https://documentation.wazuh.com/current/user-manual/reference/wazuh-common-schema.html"
+  supports: []
+
+parents:
+  - "decoder/core-wazuh-message/0"
+
+check:
+  - event.original: regex_match('.*"schema"[[:space:]]*:[[:space:]]*"pqsee[.]event".*')
+
+normalize:
+  - map:
+      - _json: parse_json($event.original)
+
+  - check:
+      - _json.schema: string_eq("pqsee.event")
+    map:
+      - event.kind: event
+      - event.category: network
+      - event.type: info
+      - event.dataset: pqsee
+      - event.action: cryptographic-observation
+      - event.id: $_json.pqsee.connection_uid
+
+      - network.protocol: $_json.network.protocol
+      - network.transport: $_json.network.transport
+
+      - source.ip: $_json.source.ip
+      - source.port: $_json.source.port
+      - destination.ip: $_json.destination.ip
+      - destination.port: $_json.destination.port
+
+      - observer.product: $_json.observer.product
+      - observer.version: $_json.observer.version
+
+      - tags: array_append('pqsee')
+      - tags: array_append_any($_json.event.record_type, $_json.pqsee.record.kex_alg, $_json.pqsee.record.host_key_alg, $_json.pqsee.record.curve)
+
+      - _pqsee_algorithms_by_field: array_to_object($_json.pqsee.crypto.algorithms, 'field', 'pqc')
+      - _pqsee_classification_by_field: array_to_object($_json.pqsee.crypto.algorithms, 'field', 'classification')
+
+  - check:
+      - _pqsee_algorithms_by_field.kex_alg: exists()
+    map:
+      - event.reason: $_pqsee_classification_by_field.kex_alg
+
+  - check: $_pqsee_algorithms_by_field.kex_alg == false
+    map:
+      - tags: array_append_unique('pqsee-pqc-false')
+
+  - check: $_pqsee_algorithms_by_field.kex_alg == true
+    map:
+      - tags: array_append_unique('pqsee-pqc-true')
+
+  - check:
+      - _pqsee_algorithms_by_field.curve: exists()
+    map:
+      - event.reason: $_pqsee_classification_by_field.curve
+
+  - check: $_pqsee_algorithms_by_field.curve == false
+    map:
+      - tags: array_append_unique('pqsee-pqc-false')
+
+  - check: $_pqsee_algorithms_by_field.curve == true
+    map:
+      - tags: array_append_unique('pqsee-pqc-true')

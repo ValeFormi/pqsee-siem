@@ -1,0 +1,5 @@
+<!-- PQSee SIEM Extension v0.2: add inside the existing <ossec_config>. -->
+<localfile>
+  <location>/var/log/pqsee/events.jsonl</location>
+  <log_format>json</log_format>
+</localfile>

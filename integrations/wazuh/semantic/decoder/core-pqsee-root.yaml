@@ -1,0 +1,17 @@
+# REFERENCE ROOT ONLY: use this file only for a fresh Wazuh 5 custom space
+# that has no existing custom root decoder. It is intentionally named
+# decoder/core-wazuh-message/0 because Wazuh has one shared root decoder per
+# Draft/Test/Custom space. Do not import this file or replace an existing root
+# decoder on a production deployment. In that case, preserve the existing
+# root conditions and add the PQSee location as another OR condition; see the
+# semantic README for the exact Wazuh 5 example.
+name: "decoder/core-wazuh-message/0"
+enabled: true
+metadata:
+  title: "PQSee JSONL source gate"
+  author: "NCSA PQSee"
+  description: "Limits the custom-space root decoder to the PQSee JSONL file; the child decoder performs JSON parsing and schema verification."
+  references:
+    - "https://documentation.wazuh.com/current/user-manual/data-analysis/decoders.html"
+  supports: []
+check: "regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$') OR regex_match($event.original, '.*\"schema\"[[:space:]]*:[[:space:]]*\"pqsee[.]event\".*')"
