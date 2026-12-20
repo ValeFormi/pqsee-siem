@@ -2,16 +2,11 @@
 
 **Experimental SIEM integration layer for PQSee — `siem-v0.2-rc1`**
 
-This repository extends [NCSA PQSee](https://github.com/ncsa/pqsee) with
-continuous, machine-consumable cryptographic telemetry and optional SIEM
-integration.
+This project extends PQSee with continuous, machine-consumable cryptographic telemetry and optional SIEM integration.
 
-PQSee itself remains SIEM-neutral. The extension introduces a continuous JSONL
-event interface and keeps SIEM-specific adapters outside the PQSee capture and
-protocol-analysis core.
+The design keeps the PQSee capture and protocol-analysis functionality SIEM-neutral while exposing cryptographic observations as a continuous JSONL event stream that can be consumed by external security-monitoring platforms.
 
-> This is an experimental extension of PQSee and is not an official NCSA PQSee
-> release.
+> This is an experimental extension and is not an official PQSee release.
 
 ## What this extension adds
 
@@ -23,9 +18,9 @@ The extension currently provides three selectable deployment profiles:
 | **Wazuh Collector** | Event Export plus collection by an existing Wazuh agent | None |
 | **Wazuh Semantic** | Collector plus Wazuh 5 normalization, an example PQC-policy rule, detector, and findings | Adds custom Wazuh content to an existing deployment |
 
-The three profiles are part of the same release and are selected at
-installation time. Wazuh 5 is the first SIEM integration supported by this
-extension.
+The three profiles are part of the same release and are selected at installation time.
+
+Wazuh 5 is currently the first supported SIEM integration.
 
 ## Architecture
 
@@ -66,8 +61,7 @@ Network traffic --->|        PQSee         |
 
 ### 1. Event Export
 
-Use PQSee as a continuous cryptographic telemetry sensor without requiring a
-SIEM.
+Use PQSee as a continuous cryptographic telemetry sensor without requiring a SIEM.
 
 Example:
 
@@ -81,252 +75,124 @@ pqsee capture \
 
 Each line in `events.jsonl` is an independent structured JSON event.
 
+This mode can be used with any downstream platform able to consume JSONL telemetry.
+
 ### 2. Wazuh Collector
 
-Uses an existing Wazuh agent to collect:
+The Wazuh Collector profile configures an existing Wazuh agent to collect:
 
 ```text
 /var/log/pqsee/events.jsonl
 ```
 
-The installer adds the corresponding `localfile` configuration only
-when this profile is requested. No Wazuh server installation or replacement is
-performed.
+The installer adds the corresponding `localfile` configuration only when this profile is selected.
+
+It does not install or replace the Wazuh server.
 
 ### 3. Wazuh Semantic
 
-Extends an existing Wazuh 5 deployment with:
+The Wazuh Semantic profile extends an existing Wazuh 5 deployment with:
 
-- PQSee Wazuh integration;
-- Wazuh 5 YAML decoder;
-- Wazuh Common Schema normalization;
-- example PQC migration-policy rule;
-- detector workflow;
-- findings.
+- PQSee event normalization;
+- a Wazuh 5 YAML decoder;
+- Wazuh Common Schema mapping;
+- an example PQC migration-policy rule;
+- a detector workflow;
+- findings generated from PQSee cryptographic observations.
 
-The semantic profile does not install or replace Wazuh. Server-side
-administrative access is required to add the custom Wazuh content.
+Server-side administrative access is required to add the custom Wazuh content.
 
-See:
+The semantic integration is intentionally separated from the PQSee capture and protocol-analysis core.
+
+## Quick start
+
+Run the installer on the Linux PQSee sensor:
+
+```bash
+sudo bash installer/install.sh
+```
+
+or select a profile directly:
+
+```bash
+sudo bash installer/install.sh --profile event-export
+sudo bash installer/install.sh --profile wazuh-collector
+sudo bash installer/install.sh --profile wazuh-semantic
+```
+
+## Documentation
 
 - [SIEM Extension deployment guide](docs/siem-extension.md)
 - [Wazuh integration guide](integrations/wazuh/README.md)
 - [Wazuh semantic workflow](integrations/wazuh/semantic/README.md)
 - [Installer profiles](installer/install.sh)
 
----
+## Validated end-to-end path
 
-<h1 align="center">
-  <a id="pqsee" name="pqsee" href="#pqsee"><img src="assets/logo.png" width="56" height="56" alt="PQSee logo" align="absmiddle"></a>
-  PQSee<br>
-  Measure PQC adoption on your network
-</h1>
+`siem-v0.2-rc1` has been validated with Wazuh 5 using live mirrored SSH traffic:
 
-<p align="center">
-  <a href="https://github.com/ncsa/pqsee/releases/latest"><img src="https://img.shields.io/github/v/release/ncsa/pqsee?label=release&amp;logo=github&amp;cacheSeconds=300" alt="Latest GitHub release"></a>
-  <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/v/pqsee.svg?logo=rust&amp;logoColor=white&amp;label=crates.io&amp;color=orange&amp;cacheSeconds=300" alt="PQSee version on crates.io"></a>
-  <a href="https://github.com/ncsa/pqsee/actions/workflows/release.yml"><img src="https://github.com/ncsa/pqsee/actions/workflows/release.yml/badge.svg?branch=main" alt="Release builds"></a>
-  <a href="https://crates.io/crates/pqsee"><img src="https://img.shields.io/crates/d/pqsee?logo=rust&amp;logoColor=white&amp;label=downloads&amp;cacheSeconds=3600" alt="crates.io downloads"></a>
-  <a href="ReFlex.md"><img src="https://img.shields.io/badge/formal%20verification-ReFlex-blue" alt="Formal verification with ReFlex"></a>
-  <a href="https://pcao3.web.engr.illinois.edu/files/ieee-qce-camera.pdf"><img src="https://img.shields.io/badge/publication-IEEE%20QCE%202024-00629B" alt="IEEE QCE 2024 paper (PDF)"></a>
-</p>
-
-<p align="center">
-  <a href="#live-pqc-capture">Demo</a> ·
-  <a href="src/getting-started/README.md">Getting Started</a> ·
-  <a href="CATALOG.md">PQC Catalog</a> ·
-  <a href="src/getting-started/DETAILS.md">Documentation</a>
-</p>
-
-**PQSee** is a free, open-source tool that identifies and measures the use of post-quantum cryptography (PQC) in network traffic. It analyzes existing Zeek logs, packet capture files (PCAPs), or live network traffic across TLS, SSH, DNSSEC and X.509 certificates.
-
-It helps network operators and security teams answer four questions:
-- **Discovery:** Which post-quantum and hybrid cryptographic algorithms are present on my network?
-- **Adoption:** What percentage of observed TLS and SSH connections use post-quantum or hybrid key exchange?
-- **Deployment:** Which algorithms are advertised by clients and which are actually negotiated?
-- **Migration:** How is PQC adoption on my network changing over time?
-
-Use PQSee to build a network-based cryptographic inventory, establish a migration baseline and track progress toward post-quantum readiness.
-
-PQSee supports three ways to analyze network traffic.
-
-| Input | Best suited for |
-|---|---|
-| **Zeek logs** | Organizations that use Zeek and want to measure historical and ongoing PQC adoption. |
-| **Packet captures (PCAPs)** | Network engineers analyzing traffic or testing specific applications. |
-| **Live capture** | Users who want to observe cryptographic negotiations in real time on a network interface. |
-
-No existing Zeek deployment is required.
-
-**New to PQSee? Start with the [Getting Started guide](src/getting-started/README.md).** It takes you from installation to your first report.
-
-**[View the December 17 PQSee Webinar and Tutorial Slides (PDF)](PQSee%20tutorial.pdf)**
-## Getting started
-
-Try PQSee on sample data first. It takes one command, and you do not need administrator rights. Run it in an empty folder:
-
-**macOS, Linux and WSL 2**
-
-<!-- pqsee:sample -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh sample
+```text
+network traffic
+    ↓
+PQSee
+    ↓
+continuous JSONL event stream
+    ↓
+Wazuh agent
+    ↓
+PQSee Wazuh decoder
+    ↓
+Wazuh Common Schema event
+    ↓
+PQC policy rule
+    ↓
+detector
+    ↓
+finding
 ```
 
-**Windows CMD or PowerShell**
+A validated SSH observation included:
 
-<!-- pqsee:sample -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd sample"
+```text
+Key exchange:     curve25519-sha256
+Host key:         ssh-ed25519
+Classification:   Modern Classical
+PQC:              false
 ```
 
-**Next, follow the [Getting Started guide](src/getting-started/README.md)** to read your results and measure your own network.
+The included example rule treats this as a **PQC migration-policy observation**.
 
-<details>
-<summary><strong>All commands</strong></summary>
+It does not imply that classical SSH is compromised or inherently insecure.
 
-Each command downloads [PQSee 0.3.10](https://github.com/ncsa/pqsee/releases/tag/v0.3.10), verifies its [SHA-256 checksum](https://github.com/ncsa/pqsee/releases/download/v0.3.10/SHA256SUMS), and runs it. You can also [build from source](src/getting-started/README.md#build-from-source).
+## Design goals
 
-**Install only**
+The extension follows several principles:
 
-<!-- pqsee:install -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh
+- keep PQSee SIEM-neutral;
+- expose structured cryptographic observations through a versioned event interface;
+- avoid embedding SIEM policy into the capture engine;
+- support optional SIEM-specific adapters;
+- allow deployment without requiring a SIEM;
+- avoid installing or replacing an existing SIEM infrastructure.
+
+The JSONL event interface is intended to make additional integrations possible in the future without modifying PQSee protocol parsing.
+
+## Release status
+
+Current release candidate:
+
+```text
+siem-v0.2-rc1
 ```
 
-<!-- pqsee:install -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd"
-```
+This release is experimental and intended for research, evaluation, and integration testing.
 
-**Analyze a packet capture or Zeek logs** (JSON format)
+## Upstream project
 
-<!-- pqsee:analyze -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh analyze /path/to/zeek-logs
-```
+This work extends **PQSee**, an open-source project for measuring post-quantum cryptography adoption in network communications.
 
-<!-- pqsee:analyze -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd analyze C:\zeek-logs"
-```
+Original PQSee project:  
+https://github.com/ncsa/pqsee
 
-**Capture live traffic** (needs administrator rights)
-
-<!-- pqsee:live -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh live --duration 300
-```
-
-<!-- pqsee:live -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd live --duration 300"
-```
-
-**Create a [community report](src/getting-started/README.md#share-a-community-pqc-adoption-report-optional)** (needs administrator rights, and looks up your approximate location through [IPinfo](https://ipinfo.io/))
-
-<!-- pqsee:community -->
-```sh
-curl -fsSLo install.sh https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.sh && bash install.sh community --duration 300
-```
-
-<!-- pqsee:community -->
-```cmd
-cmd /c "curl.exe -fsSLo install.cmd https://github.com/ncsa/pqsee/releases/download/v0.3.10/install.cmd && call .\install.cmd community --duration 300"
-```
-
-</details>
-
-## What PQSee Measures
-
-PQSee recognizes [307 PQC identifiers across 36 algorithm families](CATALOG.md), including standardized, experimental and hybrid algorithms.
-
-The catalog also includes [sovereign PQC algorithms](CATALOG.md#sovereign-pqc-signatures) developed through national cryptography programs in China, South Korea and Japan.
-
-<details>
-<summary><strong>Sovereign PQC</strong></summary>
-
-In a [sample capture](src/getting-started/DETAILS.md#3-algorithms-and-fields-that-zeek-does-not-log), PQSee identifies [SMAUG-T](https://kpqc.cryptolab.co.kr/smaug-t) for key exchange and [HAETAE](https://kpqc.cryptolab.co.kr/haetae) for signatures, both from [South Korea’s KpqC program](https://www.kpqc.or.kr/contents/03_exhibit/sub_03.html).
-
-</details>
-
-PQSee looks for PQC in these log fields. DNSSEC results need the `--extended` option.
-
-| Measurement | Log | Fields | Examples |
-| --- | --- | --- | --- |
-| TLS key exchange | `ssl.log` | `curve` | `X25519MLKEM768`, `SecP256r1MLKEM768`, `X25519Kyber768Draft00` |
-| TLS certificate | `x509.log` | `certificate.key_alg`, `certificate.sig_alg` | `2.16.840.1.101.3.4.3.17` (ML-DSA-44), `ML-DSA-65`, `falcon512` |
-| SSH key exchange and server host key | `ssh.log` | `kex_alg`, `host_key_alg` | **Key exchange** `mlkem768x25519-sha256`, `sntrup761x25519-sha512`<br>**Host key** `ssh-mldsa44`, `mldsa-44-ecdsa-p256-sha256` (hybrid), `ssh-falcon512`, `ssh-sphincs-sha256-128f-robust` |
-| DNSSEC signatures and keys | `dnssec.log` | `rrtype`, `algorithm`, `private_algorithm` | `RRSIG` or `DNSKEY` with algorithm `18` (ML-DSA-44) or `19` (MTL-ML-DSA-44) |
-
- 
-- **[Live dashboard](src/getting-started/README.md#2-live-capture)** — Distinguish algorithms offered by clients from those actually negotiated.
-- **[CSV reports](src/getting-started/DETAILS.md#7-output-files)** — Track daily PQC adoption counts and percentages over time.
-
-
-## Understanding PQSee's Results
-
-PQSee measures cryptographic activity visible in the traffic and logs provided. Results depend on the monitoring location, observation period and available protocol metadata.
-
-Support for a post-quantum algorithm does not necessarily mean it was negotiated. Similarly, the use of post-quantum key exchange does not establish that certificate signatures or other components of a connection are quantum-resistant.
-
-## PQC Terms
-These are the algorithm names you will see in the logs and in PQSee's output:
-
-- **ML-KEM**, for key exchange. NIST standard FIPS 203. Appears in hybrids such as `X25519MLKEM768` (TLS) and `mlkem768x25519-sha256` (SSH). Early deployments used a pre-standard version, `X25519Kyber768Draft00`.
-- **sntrup761**, for key exchange. Not a NIST standard. OpenSSH used it by default before switching to ML-KEM. Appears as `sntrup761x25519-sha512`.
-- **ML-DSA (formerly Dilithium)**, for signatures. NIST standard FIPS 204.
-- **SLH-DSA (formerly SPHINCS+)**, for signatures. NIST standard FIPS 205. 
-- **Falcon**, for signatures. NIST's name for it is FN-DSA.
-
-
-
-## Live PQC capture
-
-![PQSee capturing local test traffic with PQC and classical SSH, DNSSEC, TLS and QUIC](src/getting-started/demo/live-en0.svg)
-
-*30-second loopback demo with local TLS and QUIC connections and replayed SSH and DNSSEC samples.*
-
-To run it on your own traffic, follow [Live capture](src/getting-started/README.md#2-live-capture) in the Getting Started guide.
-
-## Publications, Citations, and Acknowledgements
-Please cite the following paper when using PQSee’s statistics on PQC adoption.
-
-Sowa, Jakub, Bach Hoang, Advaith Yeluru, Steven Qie, Anita Nikolich, Ravishankar
-Iyer, and Phuong Cao. "*Post-quantum cryptography (pqc) network instrument:
-Measuring pqc adoption rates and identifying migration pathways.*" In 2024 IEEE
-International Conference on Quantum Computing and Engineering (QCE), vol. 1, pp. 1835-1846. IEEE, 2024. DOI [10.1109/QCE60285.2024.00213](https://ieeexplore.ieee.org/abstract/document/10821264)
-
-```bibtex
-@inproceedings{sowa2024post,
-  title={Post-quantum cryptography (pqc) network instrument: Measuring pqc adoption rates and identifying migration pathways},
-  author={Sowa, Jakub and Hoang, Bach and Yeluru, Advaith and Qie, Steven and Nikolich, Anita and Iyer, Ravishankar and Cao, Phuong},
-  booktitle={2024 IEEE International Conference on Quantum Computing and Engineering (QCE)},
-  volume={1},
-  pages={1835--1846},
-  year={2024},
-  organization={IEEE}
-}
-```
-
-[![PQSee pipeline with all 29 items completed](pipeline_v2.png)](pipeline_v2.pdf)
-
-[PQSee][project] grew out of [NSF-funded research][nsf-award] at the [National Center for Supercomputing Applications (NCSA)][ncsa] at the [University of Illinois Urbana-Champaign][uiuc] and on the [FABRIC testbed][fabric].
-
-We thank the [NCSA Cybersecurity](https://wiki.ncsa.illinois.edu/spaces/cybersec/pages/39951647/NCSA+Cybersecurity+Staff) team for supporting PQSee.
-
-This material is based upon work supported by the [National Science Foundation](https://www.nsf.gov/)
-under [Grant No. 2430244][nsf-award].
-
-The principal investigator is [Phuong Cao](https://pcao3.web.engr.illinois.edu/). The co-principal investigators are [Anita Nikolich](https://ischool.illinois.edu/people/anita-nikolich), [Santiago Núñez-Corrales](https://www.ornl.gov/staff/santiago-nunez-corrales/) (Lead Quantum HPC Scientist at Oak Ridge National Laboratory), and [Ravishankar Iyer](https://iti.illinois.edu/people/profile/rkiyer).
-
-Any opinions, findings, and conclusions or recommendations expressed in this
-material are those of the author(s) and do not necessarily reflect the views of
-the National Science Foundation.
-
-![NSF Logo](https://nsf-gov-resources.nsf.gov/unified-nav/logo-desktop.png "NSF Logo")
-
-[project]: https://pqsee.com/
-[nsf-award]: https://www.nsf.gov/awardsearch/show-award/?AWD_ID=2430244
-[ncsa]: https://www.ncsa.illinois.edu/
-[uiuc]: https://illinois.edu/
-[fabric]: https://fabric-testbed.net/
+PQSee website:  
+https://pqsee.com/
