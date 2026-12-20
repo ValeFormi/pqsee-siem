@@ -58,8 +58,8 @@ owns that field as ingestion time.
 
 1. Do **not** create another root decoder and do **not** overwrite the
    existing `decoder/core-wazuh-message/0`.
-2. Preserve every existing root condition and add the PQSee condition with
-   OR. For example, if the existing condition is:
+2. Preserve every existing root condition and add both PQSee recognition
+   predicates with OR. For example, if the existing condition is:
 
    ```yaml
    check:
@@ -69,10 +69,10 @@ owns that field as ingestion time.
    the valid combined expression is:
 
    ```yaml
-   check: starts_with($event.original, "{") OR regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$')
+   check: starts_with($event.original, "{") OR regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$') OR regex_match($event.original, '.*\"schema\"[[:space:]]*:[[:space:]]*\"pqsee[.]event\".*')
    ```
 
-   Keep all organization-specific conditions; only add the PQSee OR branch.
+   Keep all organization-specific conditions; add both PQSee OR branches.
 3. Create/import `pqsee` in the **Network Activity** category with the child
    decoder and rule. The child remains under
    `decoder/core-wazuh-message/0`.

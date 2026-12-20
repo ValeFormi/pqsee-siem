@@ -70,7 +70,8 @@ the appropriate two-integration workflow:
    `pqsee` in the **Network Activity** category with the child decoder and
    example rule.
 2. In a space with an existing root, do not import or replace another root;
-   preserve its conditions, add the PQSee location as an OR branch, and create
+   preserve its conditions, add both PQSee recognition predicates as OR
+   branches, and create
    only the `pqsee` Network Activity integration with the child decoder and
    rule.
 
@@ -145,8 +146,8 @@ Wazuh 5 has exactly one root decoder per Draft, Test, or Custom space.
 ### Case B: a custom root already exists
 
 Do not create another root and do not overwrite the existing root. Preserve
-all existing root conditions and add the PQSee location as an OR branch. For
-example, if the existing root condition is:
+all existing root conditions and add both PQSee recognition predicates as OR
+branches. For example, if the existing root condition is:
 
 ```yaml
 check:
@@ -156,11 +157,12 @@ check:
 the combined valid Wazuh 5 check is:
 
 ```yaml
-check: starts_with($event.original, "{") OR regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$')
+check: starts_with($event.original, "{") OR regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$') OR regex_match($event.original, '.*\"schema\"[[:space:]]*:[[:space:]]*\"pqsee[.]event\".*')
 ```
 
 For multiple existing conditions, preserve their complete logic on the left
-side and OR only the PQSee location expression. Then create the PQSee child
+side and OR both PQSee predicates shown above. This preserves the real source
+location and the Log Test schema-marker paths. Then create the PQSee child
 with parent `decoder/core-wazuh-message/0`.
 
 ## Example policy rule
@@ -211,7 +213,7 @@ The validated Wazuh 5.0 sample used `curve25519-sha256`, `ssh-ed25519`,
   they are not compatible with Wazuh 4 XML decoder/rule files.
 - The active Custom space can have only one root decoder. If another custom
   integration already owns that root, do not import the reference root. Merge
-  the PQSee location gate into the existing root with OR and parent the PQSee
+  both PQSee recognition predicates into the existing root with OR and parent the PQSee
   child decoder from `decoder/core-wazuh-message/0`.
 - The Wazuh agent path used by the installer is the requested
   `/var/ossec/etc/ossec.conf`. Wazuh manager paths and manager configuration

@@ -3,8 +3,11 @@ set -euo pipefail
 
 EXTENSION_VERSION="v0.2"
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-SNIPPET_FILE="$SCRIPT_DIR/../integrations/wazuh/agent/pqsee-localfile.xml"
-SEMANTIC_DIR="$SCRIPT_DIR/../integrations/wazuh/semantic"
+REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+SNIPPET_FILE="$REPO_ROOT/integrations/wazuh/agent/pqsee-localfile.xml"
+SEMANTIC_DIR="$REPO_ROOT/integrations/wazuh/semantic"
+LOCAL_PQSEE_BINARY="$REPO_ROOT/src/pqsee-rs/target/release/pqsee"
+PQSEE_BINARY=""
 WAZUH_CONF="/var/ossec/etc/ossec.conf"
 
 profile=""
@@ -85,31 +88,55 @@ mkdir_runtime_dirs() {
     printf 'Runtime directories ready: /var/log/pqsee and /var/lib/pqsee\n'
 }
 
-check_pqsee_binary() {
-    if ! command -v pqsee >/dev/null 2>&1; then
-        printf 'PQSee binary: not found on PATH; install/build PQSee before starting capture.\n'
+resolve_absolute_path() {
+    local candidate="$1"
+    local candidate_dir
+
+    if [[ "$candidate" == /* ]]; then
+        printf '%s\n' "$candidate"
         return
     fi
-    if pqsee capture --help 2>&1 | grep -q -- '--event-output'; then
-        printf 'PQSee binary: %s supports --event-output.\n' "$(command -v pqsee)"
+
+    candidate_dir="$(CDPATH= cd -- "$(dirname -- "$candidate")" && pwd)"
+    printf '%s/%s\n' "$candidate_dir" "$(basename -- "$candidate")"
+}
+
+check_pqsee_binary() {
+    local path_on_path=""
+
+    if [[ -f "$LOCAL_PQSEE_BINARY" && -x "$LOCAL_PQSEE_BINARY" ]]; then
+        PQSEE_BINARY="$LOCAL_PQSEE_BINARY"
+    elif path_on_path="$(command -v pqsee 2>/dev/null)" &&
+        [[ -f "$path_on_path" && -x "$path_on_path" ]]; then
+        PQSEE_BINARY="$(resolve_absolute_path "$path_on_path")"
+    fi
+
+    if [[ -z "$PQSEE_BINARY" ]]; then
+        printf 'PQSee binary: not found on PATH or at %s; install/build PQSee before starting capture.\n' \
+            "$LOCAL_PQSEE_BINARY"
+        return
+    fi
+
+    if "$PQSEE_BINARY" capture --help 2>&1 | grep -q -- '--event-output'; then
+        printf 'PQSee binary: %s supports --event-output.\n' "$PQSEE_BINARY"
     else
-        printf 'Warning: %s does not advertise --event-output; use a PQSee build with SIEM event output.\n' "$(command -v pqsee)"
+        printf 'Warning: %s does not advertise --event-output; use a PQSee build with SIEM event output.\n' "$PQSEE_BINARY"
     fi
 }
 
 print_capture_command() {
-    cat <<'EOF'
+    local capture_binary="pqsee"
+    if [[ -n "$PQSEE_BINARY" ]]; then
+        capture_binary="$PQSEE_BINARY"
+    fi
 
-Canonical event-export command:
-
-  pqsee capture \
-    -i eth1 \
-    --extended \
-    -o "/var/lib/pqsee/archive-$(date -u +%Y%m%dT%H%M%SZ)" \
-    --event-output /var/log/pqsee/events.jsonl
-
-The archive directory must be new or empty for each capture run.
-EOF
+    printf '\nCanonical event-export command:\n\n'
+    printf '  %s capture \\\n' "$capture_binary"
+    printf '    -i eth1 \\\n'
+    printf '    --extended \\\n'
+    printf '    -o "/var/lib/pqsee/archive-$(date -u +%%Y%%m%%dT%%H%%M%%SZ)" \\\n'
+    printf '    --event-output /var/log/pqsee/events.jsonl\n'
+    printf '\nThe archive directory must be new or empty for each capture run.\n'
 }
 
 validate_wazuh_xml() {
@@ -218,8 +245,9 @@ Manual Wazuh 5 steps are required. In Ruleset Management:
 
   Case B - a custom root already exists:
     1. Do not import another root and do not overwrite the existing root.
-    2. Preserve every existing root condition and add this OR branch:
+    2. Preserve every existing root condition and add both PQSee OR branches:
          regex_match(\$wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$')
+         regex_match(\$event.original, '.*\"schema\"[[:space:]]*:[[:space:]]*\"pqsee[.]event\".*')
     3. Create/import only integration pqsee in category Network Activity with
        the PQSee child decoder and example rule. Its parent remains
        decoder/core-wazuh-message/0.

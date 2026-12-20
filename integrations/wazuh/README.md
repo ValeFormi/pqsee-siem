@@ -36,10 +36,10 @@ Wazuh 5 has one shared root decoder per space. The supplied
 `semantic/decoder/core-pqsee-root.yaml` is only a reference root for a fresh
 space with no custom root. It must not replace an existing root. When a custom
 root already exists, the server administrator must preserve its conditions
-and add the PQSee location as an OR branch:
+and add both PQSee recognition predicates as OR branches:
 
 ```yaml
-check: starts_with($event.original, "{") OR regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$')
+check: starts_with($event.original, "{") OR regex_match($wazuh.protocol.location, '^/var/log/pqsee/events[.]jsonl$') OR regex_match($event.original, '.*\"schema\"[[:space:]]*:[[:space:]]*\"pqsee[.]event\".*')
 ```
 
 The PQSee child decoder always remains a child of
